@@ -40,7 +40,12 @@ You need: a GitHub account (this repo), a Google account. Do the steps in order.
    - Name: `travel-desk`
    - Database password: click *Generate*, and save it somewhere safe (you won't need it day-to-day).
    - Region: **South Asia (Mumbai)**, so data stays in India and is fast.
-   - Plan: **Free**. Click **Create new project** and wait ~2 minutes.
+   - Plan: **Free**.
+   - **Data access** (under security/advanced options):
+     - ✅ **Enable Data API**: required, the app talks to the database through it.
+     - ⬜ **Grant API access to new tables automatically**: leave **off**. `schema.sql` grants exactly what the app needs.
+     - ✅ **Enable RLS on new tables automatically**: turn **on** as a safety net (the schema enables it anyway).
+   - Click **Create new project** and wait ~2 minutes.
 3. Left sidebar → **SQL Editor** → **New query**. Open [`supabase/schema.sql`](supabase/schema.sql) from this repo,
    copy **all** of it, paste, click **Run**. You should see *Success. No rows returned*.
 4. Still in the SQL Editor, run this with **your own** email(s), the Google accounts the admins will sign in with:

@@ -574,3 +574,14 @@ insert into public.places (name, kind, code, address, lat, lng) values
   ('Haridwar Junction Railway Station',      'station', 'HW',  'Haridwar, Uttarakhand',               29.9475, 78.1600),
   ('Roorkee Railway Station',                'station', 'RK',  'Roorkee, Uttarakhand',                29.8615, 77.8915),
   ('IIT Roorkee (Main Building)',            'campus',  'IITR','IIT Roorkee, Roorkee, Uttarakhand',   29.8649, 77.8966);
+
+-- ---------- API access (grants) ---------------------------------------
+-- Needed when "Grant API access to new tables automatically" is OFF in Supabase.
+-- Signed-in users get table access; row level security above decides which rows.
+-- Logged-out visitors (anon) get nothing except the keep-alive read of app_settings,
+-- which RLS still answers with zero rows.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+grant select on public.app_settings to anon;
