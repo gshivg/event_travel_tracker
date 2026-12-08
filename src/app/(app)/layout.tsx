@@ -51,7 +51,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </header>
       <div className="flex">
         <Sidebar role={me.role} badge={badge} />
-        <main className="mx-auto w-full max-w-6xl min-w-0 px-4 pt-6 pb-28 sm:px-6 lg:pb-12">{children}</main>
+        <main className="mx-auto w-full max-w-6xl min-w-0 px-4 pt-6 pb-28 sm:px-6 lg:pb-12">
+          {(!me.full_name || !me.phone) && (
+            <Link href="/profile" className="no-print mb-5 block rounded-md border border-border bg-surface px-3 py-2 text-sm hover:bg-subtle">
+              👋 Add your {!me.full_name ? "name" : ""}
+              {!me.full_name && !me.phone ? " and " : ""}
+              {!me.phone ? "phone number" : ""} so the team and drivers can reach you →
+            </Link>
+          )}
+          {children}
+        </main>
       </div>
       <MobileNav role={me.role} badge={badge} />
     </div>

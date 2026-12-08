@@ -64,7 +64,7 @@ export default async function TeamPage() {
 
       {admin && (
         <Card>
-          <CardHeader title="Invite people" sub="Only invited emails can sign in. They sign in with Google using exactly this address." />
+          <CardHeader title="Invite people" sub="Only invited emails can sign in. They sign in with a code emailed to exactly this address." />
           <div className="p-4">
             <ActionForm action={inviteMember} submitLabel="Invite" resetOnOk>
               <Field label="Email(s)" hint="One or many, separated by commas or new lines.">

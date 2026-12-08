@@ -20,7 +20,7 @@ export async function inviteMember(_: FormState, fd: FormData): Promise<FormStat
   const { error } = await supabase.from("allowed_emails").upsert(emails.map((email) => ({ email, role, full_name: name })));
   if (error) return { error: friendly(error) };
   revalidatePath("/team");
-  return { ok: `Invited ${emails.length}. They can now sign in with Google using that email.` };
+  return { ok: `Invited ${emails.length}. They can now sign in at the site with an email code.` };
 }
 
 export async function setRole(email: string, fd: FormData) {

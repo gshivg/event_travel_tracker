@@ -3,7 +3,7 @@
 A private web app for the travel & accommodation team: dignitaries, where they stay, their flights,
 road transfers (vehicle number + driver contact), tasks, and who is doing what.
 
-**Stack (all free tiers):** Next.js 16 on **Vercel** · **Supabase** (Postgres database, Google sign-in, private file storage) ·
+**Stack (all free tiers):** Next.js 16 on **Vercel** · **Supabase** (Postgres database, email-code sign-in, private file storage) ·
 OpenStreetMap (travel times, place search) · AirLabs (optional live flight status) · Gmail (optional e-mails).
 
 ## Features
@@ -31,7 +31,7 @@ OpenStreetMap (travel times, place search) · AirLabs (optional live flight stat
 
 ## Hosting it: step by step (about 30–40 minutes, all free)
 
-You need: a GitHub account (this repo), a Google account. Do the steps in order.
+You need: a GitHub account (this repo) and a Gmail account for the team (to send sign-in codes). Do the steps in order.
 
 ### Step 1: Create the Supabase project (database + login)
 
@@ -48,7 +48,7 @@ You need: a GitHub account (this repo), a Google account. Do the steps in order.
    - Click **Create new project** and wait ~2 minutes.
 3. Left sidebar → **SQL Editor** → **New query**. Open [`supabase/schema.sql`](supabase/schema.sql) from this repo,
    copy **all** of it, paste, click **Run**. You should see *Success. No rows returned*.
-4. Still in the SQL Editor, run this with **your own** email(s), the Google accounts the admins will sign in with:
+4. Still in the SQL Editor, run this with **your own** email(s), the addresses the admins will sign in with:
    ```sql
    insert into allowed_emails (email, role, full_name) values
      ('your.email@gmail.com', 'admin', 'Your Name'),
@@ -61,23 +61,34 @@ You need: a GitHub account (this repo), a Google account. Do the steps in order.
 
    ⚠️ Never copy the **secret / service_role** key anywhere. This app does not need it.
 
-### Step 2: Turn on "Sign in with Google"
+### Step 2: Sign-in by email code (send codes from a Gmail account)
 
-1. Go to <https://console.cloud.google.com> → top bar project picker → **New project** → name it `travel-desk` → Create, then select it.
-2. Search bar → **Google Auth Platform** (or *APIs & Services → OAuth consent screen*) → **Get started**:
-   - App name: `Travel Desk`, support email: yours → Next
-   - Audience: **External** → Next → contact email → Finish/Create.
-3. **Audience** page → leave the status as **Testing** → **Test users → + Add users** → add the Google email of
-   **every team member** (up to 100). Don't press *Publish app*: Google would then ask for branding, a privacy policy
-   and domain checks, which isn't worth it for a 2-week event.
-   ⚠️ Whenever you invite someone on the app's Team page, also add them here, or Google shows them "Access blocked".
-4. **Clients** → **Create client** → Application type **Web application**, name `Supabase`.
-   Under **Authorized redirect URIs** add:
-   ```
-   https://<your-project-ref>.supabase.co/auth/v1/callback
-   ```
-   (Your project URL from Step 1.5 + `/auth/v1/callback`.) Click **Create** and copy the **Client ID** and **Client secret**.
-5. Back in Supabase → **Authentication** → **Sign In / Providers** → **Google** → enable, paste Client ID and Client secret → **Save**.
+People sign in by typing their email and then the 6-digit code they receive. Supabase's built-in mailer only sends a
+handful of emails per hour, so connect a Gmail account:
+
+1. Create (or use) a team Gmail account, e.g. `ieeeants.travel@gmail.com`.
+   Turn on **2-Step Verification** at <https://myaccount.google.com/security>, then create an **App password** at
+   <https://myaccount.google.com/apppasswords> (name it "Supabase"). Copy the 16 letters and remove the spaces.
+2. Supabase → **Authentication** → **Emails** → **SMTP Settings** → **Enable custom SMTP**:
+
+   | Field | Value |
+   |---|---|
+   | Sender email | the Gmail address |
+   | Sender name | `Travel Desk · IEEE ANTS` |
+   | Host | `smtp.gmail.com` |
+   | Port | `465` |
+   | Username | the Gmail address |
+   | Password | the 16-letter app password |
+
+   Save.
+3. Supabase → **Authentication** → **Emails** → **Templates**. Open [`supabase/email-code-template.html`](supabase/email-code-template.html),
+   and paste it into **both** the **Magic Link** template and the **Confirm signup** template (replace what is there). Subject for both:
+   `Your Travel Desk sign-in code`. Save each.
+4. Supabase → **Authentication** → **Sign In / Providers** → **Email**: make sure it is **enabled** and **Email OTP Length** is **6**. Save.
+5. (Recommended) **Authentication** → **Rate Limits**: set *emails per hour* to about **100**.
+
+On iPhone/iPad/Mac (iOS 17 / macOS Sonoma or newer) the code from the Mail app usually appears above the keyboard,
+so one tap fills it in. Elsewhere, copy and paste it. The app signs you in as soon as 6 digits are entered.
 
 ### Step 3: Deploy on Vercel
 
@@ -104,7 +115,7 @@ Supabase → **Authentication** → **URL Configuration**:
   https://event-travel-tracker.vercel.app/auth/callback
   http://localhost:3000/auth/callback
   ```
-Save. Now open your Vercel URL → **Continue with Google** with an email from Step 1.4. You're in as admin. 🎉
+Save. Now open your Vercel URL → enter an email from Step 1.4 → type the code from your inbox. You're in as admin. 🎉
 
 ### Step 5 (optional): Live flight status and email notifications
 
@@ -115,15 +126,14 @@ Save. Now open your Vercel URL → **Continue with Google** with an email from S
    for future dates the app keeps the scheduled time. You can always type the expected time by hand on any flight.
 
 **Email notifications (Gmail, free):**
-1. Use a team Gmail account (e.g. `ieeewants.travel@gmail.com`). Turn on **2-Step Verification**
-   (<https://myaccount.google.com/security>), then create an **App password** at <https://myaccount.google.com/apppasswords>.
+1. Reuse the Gmail account and app password from Step 2.
 2. Add to Vercel env vars: `SMTP_USER` = the Gmail address, `SMTP_PASS` = the 16-letter app password (no spaces). Redeploy.
 
 People then get an email when a task is assigned to them or they are made escort for a trip (in-app notifications work without this).
 
 ### Step 6: Set up the event in the app
 
-1. **Team** → invite volunteers (paste many emails at once) and coordinators. They sign in with Google using that exact email.
+1. **Team** → invite volunteers (paste many emails at once) and coordinators. They sign in with a code sent to that exact email.
    Ask everyone to open **their name (top right) → Profile** and add their phone number (for call/WhatsApp buttons).
 2. **Places** → check the six starter places (airports, stations, IIT Roorkee). The coordinates are approximate, so fix them if needed,
    and **add each hotel / guest house** using the map search (the coordinates are what make travel times work).
