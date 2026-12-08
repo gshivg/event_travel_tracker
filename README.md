@@ -67,7 +67,10 @@ You need: a GitHub account (this repo), a Google account. Do the steps in order.
 2. Search bar → **Google Auth Platform** (or *APIs & Services → OAuth consent screen*) → **Get started**:
    - App name: `Travel Desk`, support email: yours → Next
    - Audience: **External** → Next → contact email → Finish/Create.
-3. **Audience** page → **Publish app** → Confirm (status becomes *In production*. Only name/email is requested, so no Google review is needed).
+3. **Audience** page → leave the status as **Testing** → **Test users → + Add users** → add the Google email of
+   **every team member** (up to 100). Don't press *Publish app*: Google would then ask for branding, a privacy policy
+   and domain checks, which isn't worth it for a 2-week event.
+   ⚠️ Whenever you invite someone on the app's Team page, also add them here, or Google shows them "Access blocked".
 4. **Clients** → **Create client** → Application type **Web application**, name `Supabase`.
    Under **Authorized redirect URIs** add:
    ```
