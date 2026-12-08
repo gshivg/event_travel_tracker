@@ -1,0 +1,113 @@
+import { describe, expect, test } from "bun:test";
+import { computeSchedule, bufferedTravel, DEFAULT_SETTINGS as S } from "../src/lib/schedule";
+import { fromInput, toInput, istDayKey, fmtTime } from "../src/lib/time";
+import { waNumber } from "../src/lib/phone";
+import { findWarnings } from "../src/lib/clashes";
+import { pickDate } from "../src/lib/excel";
+import type { Flight, Transfer } from "../src/lib/types";
+import type { World } from "../src/lib/data";
+
+const flight = (p: Partial<Flight>): Flight => ({
+  id: "f1", dignitary_id: "d1", direction: "arrival", flight_number: "6E 1", airline: null, origin: null, destination: null,
+  airport_id: null, terminal: null, scheduled_dep: null, scheduled_arr: null, estimated_dep: null, estimated_arr: null,
+  live_status: null, live_checked_at: null, pnr: null, ticket_path: null, notes: null, ...p,
+});
+
+describe("IST time handling", () => {
+  test("datetime-local input is read as IST regardless of server timezone", () => {
+    expect(fromInput("2026-12-20T14:30")).toBe("2026-12-20T09:00:00.000Z");
+    expect(toInput("2026-12-20T09:00:00.000Z")).toBe("2026-12-20T14:30");
+    expect(fmtTime("2026-12-20T09:00:00.000Z")).toBe("14:30");
+  });
+  test("IST day boundary", () => {
+    expect(istDayKey("2026-12-20T18:29:00Z")).toBe("2026-12-20");
+    expect(istDayKey("2026-12-20T18:31:00Z")).toBe("2026-12-21");
+  });
+});
+
+describe("dispatch schedule", () => {
+  test("buffered travel = map × (1 + traffic%) + fixed", () => {
+    expect(bufferedTravel(60, S)).toBe(Math.ceil(60 * 1.3) + 15); // 93
+  });
+  test("airport pickup: driver leaves so as to be there when the flight lands", () => {
+    const lands = "2026-12-20T09:00:00.000Z"; // 14:30 IST
+    const s = computeSchedule({ kind: "pickup", flight: flight({ scheduled_arr: lands }), travelMin: 60, manualPickup: null, settings: S });
+    expect(s.reach_by).toBe(lands);
+    expect(fmtTime(s.dispatch_at)).toBe("12:57"); // 14:30 − 93 min
+    expect(fmtTime(s.pickup_at)).toBe("15:00"); // + 30 min exit
+  });
+  test("pickup follows a delay (estimated time wins)", () => {
+    const s = computeSchedule({
+      kind: "pickup",
+      flight: flight({ scheduled_arr: "2026-12-20T09:00:00.000Z", estimated_arr: "2026-12-20T10:00:00.000Z" }),
+      travelMin: 60, manualPickup: null, settings: S,
+    });
+    expect(fmtTime(s.dispatch_at)).toBe("13:57");
+  });
+  test("airport drop: guest at airport 2 h before departure", () => {
+    const departs = "2026-12-22T11:30:00.000Z"; // 17:00 IST
+    const s = computeSchedule({ kind: "drop", flight: flight({ direction: "departure", scheduled_dep: departs }), travelMin: 60, manualPickup: null, settings: S });
+    expect(fmtTime(s.reach_by)).toBe("15:00");
+    expect(fmtTime(s.pickup_at)).toBe("13:27"); // 15:00 − 93
+    expect(fmtTime(s.dispatch_at)).toBe("13:07"); // − 20 lead
+  });
+  test("local trip uses the manual pickup time", () => {
+    const s = computeSchedule({ kind: "local", travelMin: 10, manualPickup: "2026-12-21T04:30:00.000Z", settings: S });
+    expect(fmtTime(s.pickup_at)).toBe("10:00");
+    expect(fmtTime(s.dispatch_at)).toBe("09:40");
+  });
+  test("unknown travel time → no dispatch time rather than a wrong one", () => {
+    const s = computeSchedule({ kind: "pickup", flight: flight({ scheduled_arr: "2026-12-20T09:00:00.000Z" }), travelMin: null, manualPickup: null, settings: S });
+    expect(s.dispatch_at).toBeNull();
+  });
+});
+
+describe("phone numbers", () => {
+  test("Indian numbers get the 91 prefix for WhatsApp", () => {
+    expect(waNumber("98765 43210")).toBe("919876543210");
+    expect(waNumber("09876543210")).toBe("919876543210");
+    expect(waNumber("+91-98765-43210")).toBe("919876543210");
+    expect(waNumber("+1 415 555 0100")).toBe("14155550100");
+  });
+});
+
+describe("Excel dates", () => {
+  test("text and Excel cells are read as IST", () => {
+    expect(pickDate({ arrivaltime: "2026-12-20 14:30" }, "arrival time")).toBe("2026-12-20T09:00:00.000Z");
+    expect(pickDate({ arrivaltime: "20/12/2026 2:30 PM" }, "arrival time")).toBe("2026-12-20T09:00:00.000Z");
+    expect(pickDate({ arrivaltime: new Date(Date.UTC(2026, 11, 20, 14, 30)) }, "arrival time")).toBe("2026-12-20T09:00:00.000Z");
+    expect(pickDate({ arrivaltime: "soon" }, "arrival time")).toBeNull();
+  });
+});
+
+describe("clash detection", () => {
+  const tr = (p: Partial<Transfer>): Transfer => ({
+    id: Math.random().toString(), dignitary_id: "d1", flight_id: null, kind: "local", from_place_id: "p1", to_place_id: "p2",
+    pickup_at: null, dispatch_at: null, reach_by: null, travel_min: 30, distance_km: 10, auto_schedule: true,
+    vehicle_id: "v1", escort_id: null, status: "planned", notes: null, ...p,
+  });
+  const world = (transfers: Transfer[]): World => ({
+    dignitaries: [], stays: [], flights: [], transfers, vehicles: [{ id: "v1", reg_number: "UK08", vehicle_type: null, capacity: null, driver_name: "R", driver_phone: "1", vendor: null, notes: null, active: true }],
+    places: [], profiles: [], tasks: [], settings: S,
+    byId: { dignitary: new Map(), place: new Map(), vehicle: new Map([["v1", { id: "v1", reg_number: "UK08" } as never]]), profile: new Map(), flight: new Map() },
+  });
+  const future = Date.parse("2026-12-20T00:00:00Z");
+  test("same car, overlapping trips → critical", () => {
+    const w = world([
+      tr({ dispatch_at: "2026-12-20T04:00:00Z", pickup_at: "2026-12-20T04:20:00Z", reach_by: "2026-12-20T05:30:00Z" }),
+      tr({ dispatch_at: "2026-12-20T05:00:00Z", pickup_at: "2026-12-20T05:20:00Z", reach_by: "2026-12-20T06:30:00Z" }),
+    ]);
+    expect(findWarnings(w, future).some((x) => x.level === "critical" && x.title.includes("double-booked"))).toBe(true);
+  });
+  test("same car, separate trips → no clash", () => {
+    const w = world([
+      tr({ dispatch_at: "2026-12-20T04:00:00Z", pickup_at: "2026-12-20T04:20:00Z", reach_by: "2026-12-20T05:30:00Z" }),
+      tr({ dispatch_at: "2026-12-20T08:00:00Z", pickup_at: "2026-12-20T08:20:00Z", reach_by: "2026-12-20T09:30:00Z" }),
+    ]);
+    expect(findWarnings(w, future).some((x) => x.title.includes("double-booked"))).toBe(false);
+  });
+  test("dispatch time passed while still planned → overdue", () => {
+    const w = world([tr({ dispatch_at: "2026-12-20T04:00:00Z", pickup_at: "2026-12-20T04:20:00Z" })]);
+    expect(findWarnings(w, Date.parse("2026-12-20T04:10:00Z")).some((x) => x.title.startsWith("Dispatch overdue"))).toBe(true);
+  });
+});

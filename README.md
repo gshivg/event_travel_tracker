@@ -1,1 +1,167 @@
-# event_travel_tracker
+# Travel Desk: IEEE WANTS, IIT Roorkee
+
+A private web app for the travel & accommodation team: dignitaries, where they stay, their flights,
+road transfers (vehicle number + driver contact), tasks, and who is doing what.
+
+**Stack (all free tiers):** Next.js 16 on **Vercel** · **Supabase** (Postgres database, Google sign-in, private file storage) ·
+OpenStreetMap (travel times, place search) · AirLabs (optional live flight status) · Gmail (optional e-mails).
+
+## Features
+
+| Area | What it does |
+|---|---|
+| **Dignitaries** | Profile, category, diet, accessibility, protocol notes, liaison volunteer. Phone numbers are visible only to coordinators, the guest's liaison and escorts. |
+| **Accommodation** | Hotel / guest house, room, check-in/out, status (planned → booked → checked in → out). |
+| **Flights** | Flight number, times, terminal, PNR, ticket upload (private). Live status from AirLabs, or update the expected time by hand. |
+| **Road transfers** | Pickup / drop / local trip, vehicle + driver, escort. **Dispatch time is calculated automatically** from the flight time + OpenStreetMap driving time + traffic buffer, and is re-calculated when a flight is delayed. |
+| **Places** | Airports (DED, DEL), stations (Haridwar, Roorkee), campus: add more any time, find them on the map, see travel times to every hub. |
+| **Tasks** | Assign, due date, priority, status, comments; assignee gets a notification (+ email). |
+| **Roles** | Admin (profs: manage the invite list), Coordinator (edit everything), Volunteer (view; update own tasks and trips). |
+| **Dashboard** | Next-12-hour dispatch board, today's flights, my tasks, unassigned, overdue, critical warnings. Auto-refreshes. |
+| **Timeline** | Hour-by-hour view of every landing, dispatch, pickup and check-in for a day. Printable. |
+| **Warnings** | Car or escort double-booked, room double-booked, flight with no car, guest with no room, dispatch overdue, missing driver phone, etc. |
+| **One-tap contact** | Call / WhatsApp buttons everywhere; WhatsApp to a driver comes pre-filled with the full trip brief and a Google Maps route. |
+| **Import / export** | Import guests, flights, hotels and vehicles from one Excel/CSV sheet (template included). Export everything to Excel. Printable master sheet (PDF). |
+| **Duty sheets** | Printable schedule for each driver and each volunteer. |
+| **Notifications** | In-app bell; optional email via Gmail. |
+| **Activity log** | Who changed what, when. |
+| **Dark / light mode** | Follows the phone/computer setting; toggle in the header. Mobile-first layout with bottom navigation. |
+
+---
+
+## Hosting it: step by step (about 30–40 minutes, all free)
+
+You need: a GitHub account (this repo), a Google account. Do the steps in order.
+
+### Step 1: Create the Supabase project (database + login)
+
+1. Go to <https://supabase.com> → **Start your project** → sign in with GitHub.
+2. **New project**:
+   - Name: `travel-desk`
+   - Database password: click *Generate*, and save it somewhere safe (you won't need it day-to-day).
+   - Region: **South Asia (Mumbai)**, so data stays in India and is fast.
+   - Plan: **Free**. Click **Create new project** and wait ~2 minutes.
+3. Left sidebar → **SQL Editor** → **New query**. Open [`supabase/schema.sql`](supabase/schema.sql) from this repo,
+   copy **all** of it, paste, click **Run**. You should see *Success. No rows returned*.
+4. Still in the SQL Editor, run this with **your own** email(s), the Google accounts the admins will sign in with:
+   ```sql
+   insert into allowed_emails (email, role, full_name) values
+     ('your.email@gmail.com', 'admin', 'Your Name'),
+     ('prof.name@iitr.ac.in', 'admin', 'Prof. Name');
+   ```
+   (Emails must be lower-case. Everyone else can be invited later from the app's **Team** page.)
+5. Left sidebar → **Project Settings** → **API Keys** (or **Data API**). Note down:
+   - **Project URL** (looks like `https://abcdxyz.supabase.co`)
+   - **Publishable key** (`sb_publishable_…`). If you only see "anon public", use that.
+
+   ⚠️ Never copy the **secret / service_role** key anywhere. This app does not need it.
+
+### Step 2: Turn on "Sign in with Google"
+
+1. Go to <https://console.cloud.google.com> → top bar project picker → **New project** → name it `travel-desk` → Create, then select it.
+2. Search bar → **Google Auth Platform** (or *APIs & Services → OAuth consent screen*) → **Get started**:
+   - App name: `Travel Desk`, support email: yours → Next
+   - Audience: **External** → Next → contact email → Finish/Create.
+3. **Audience** page → **Publish app** → Confirm (status becomes *In production*. Only name/email is requested, so no Google review is needed).
+4. **Clients** → **Create client** → Application type **Web application**, name `Supabase`.
+   Under **Authorized redirect URIs** add:
+   ```
+   https://<your-project-ref>.supabase.co/auth/v1/callback
+   ```
+   (Your project URL from Step 1.5 + `/auth/v1/callback`.) Click **Create** and copy the **Client ID** and **Client secret**.
+5. Back in Supabase → **Authentication** → **Sign In / Providers** → **Google** → enable, paste Client ID and Client secret → **Save**.
+
+### Step 3: Deploy on Vercel
+
+1. Go to <https://vercel.com> → **Sign up** with GitHub (choose the free *Hobby* plan).
+2. **Add New… → Project** → find `event_travel_tracker` → **Import**. (If it isn't listed, click *Adjust GitHub App Permissions* and give Vercel access to the repo.)
+3. Framework is detected as **Next.js**. Vercel sees `bun.lock` and uses bun automatically. Don't change build settings.
+4. Open **Environment Variables** and add (copy names exactly):
+
+   | Name | Value |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL from Step 1.5 |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable (or anon) key from Step 1.5 |
+   | `CRON_SECRET` | any long random text, e.g. from <https://www.random.org/strings/> |
+
+   Optional (add now or later, then **Redeploy**): see Step 5.
+5. Click **Deploy**. After ~1–2 minutes you get a URL like `https://event-travel-tracker.vercel.app`. Copy it.
+
+### Step 4: Tell Supabase your site's address
+
+Supabase → **Authentication** → **URL Configuration**:
+- **Site URL**: your Vercel URL, e.g. `https://event-travel-tracker.vercel.app`
+- **Redirect URLs** → *Add URL* (both):
+  ```
+  https://event-travel-tracker.vercel.app/auth/callback
+  http://localhost:3000/auth/callback
+  ```
+Save. Now open your Vercel URL → **Continue with Google** with an email from Step 1.4. You're in as admin. 🎉
+
+### Step 5 (optional): Live flight status and email notifications
+
+**Live flight status (AirLabs, free: 1,000 lookups/month):**
+1. Sign up at <https://airlabs.co> → dashboard → copy your **API key**.
+2. Vercel → your project → **Settings → Environment Variables** → add `AIRLABS_API_KEY` → then **Deployments → ⋯ → Redeploy**.
+3. On the day, press *Refresh live status* on a flight (or *Refresh next 12 h* on the Flights page). AirLabs only knows today's flights, so
+   for future dates the app keeps the scheduled time. You can always type the expected time by hand on any flight.
+
+**Email notifications (Gmail, free):**
+1. Use a team Gmail account (e.g. `ieeewants.travel@gmail.com`). Turn on **2-Step Verification**
+   (<https://myaccount.google.com/security>), then create an **App password** at <https://myaccount.google.com/apppasswords>.
+2. Add to Vercel env vars: `SMTP_USER` = the Gmail address, `SMTP_PASS` = the 16-letter app password (no spaces). Redeploy.
+
+People then get an email when a task is assigned to them or they are made escort for a trip (in-app notifications work without this).
+
+### Step 6: Set up the event in the app
+
+1. **Team** → invite volunteers (paste many emails at once) and coordinators. They sign in with Google using that exact email.
+   Ask everyone to open **their name (top right) → Profile** and add their phone number (for call/WhatsApp buttons).
+2. **Places** → check the six starter places (airports, stations, IIT Roorkee). The coordinates are approximate, so fix them if needed,
+   and **add each hotel / guest house** using the map search (the coordinates are what make travel times work).
+3. **Settings** → adjust the buffers (traffic %, airport reporting time…). For trips to Delhi IGI, 40–60% traffic buffer is sensible.
+4. **Import / export** → download the template, fill in guests (+ flights, hotels) and vehicles, and import. Or add them one by one.
+5. For every flight, add a **pickup/drop** (the Warnings page lists flights without a car). Assign vehicle + escort.
+
+### Keeping it awake, and after the event
+
+- Free Supabase projects pause after ~7 days with no use. A daily Vercel Cron job (`vercel.json`) pings the database so this doesn't happen.
+  If it ever pauses anyway, open the Supabase dashboard and click **Restore**.
+- **After the event:** Import/export → *Download Excel* for your records, then delete the Supabase project
+  (Project Settings → General → Delete project). That removes all guests' personal data.
+
+---
+
+## Keys and secrets
+
+- Real keys live only in **`.env.local`** (on your laptop) and in **Vercel → Settings → Environment Variables**.
+  `.env*` files are git-ignored; only `.env.example` (no values) is committed.
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is designed to be public (it ships to the browser). The data is protected by
+  row-level security rules inside the database (`supabase/schema.sql`), not by hiding that key.
+- `AIRLABS_API_KEY`, `SMTP_PASS`, `CRON_SECRET` are server-only and never sent to the browser.
+- The Supabase **secret / service_role** key is not used anywhere. Don't add it.
+
+## Privacy and access
+
+- Only emails on the invite list can sign in. Removing someone on the Team page cuts their access immediately.
+- Volunteers see guest names, rooms and trips, but **not** guest phone numbers/emails unless they are that guest's liaison or escort.
+- Tickets are stored in a private bucket and opened through 2-minute signed links.
+- Search engines are told not to index the site; it cannot be embedded in other sites.
+- Every change is recorded in the Activity log (coordinators/admins).
+
+## Local development
+
+```bash
+cp .env.example .env.local     # fill in the two Supabase values
+bun install
+bun dev                        # http://localhost:3000
+bun run test                   # unit tests (schedule maths, IST handling, Excel dates, clash detection)
+bun run lint && bun run typecheck
+```
+
+How dispatch times are calculated (`src/lib/schedule.ts`):
+
+- **Pickup (arrival):** driver must be at the airport when the flight lands → *leave by* = landing − (map time × (1 + traffic %) + fixed buffer).
+  Guest in car = landing + exit time.
+- **Drop (departure):** guest at airport *reporting time* before take-off → guest in car = that − buffered travel → driver at hotel *lead time* earlier.
+- **Local trip:** from the pickup time you enter.

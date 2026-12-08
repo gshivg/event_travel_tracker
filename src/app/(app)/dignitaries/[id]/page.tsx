@@ -1,0 +1,112 @@
+import { notFound } from "next/navigation";
+import { Plus } from "lucide-react";
+import { getSupabase, isManager, requireMember } from "@/lib/auth";
+import { loadWorld, personName } from "@/lib/data";
+import { Badge, Card, CardHeader, Empty, KV, LinkButton, PageHeader } from "@/components/ui";
+import { ConfirmButton } from "@/components/forms";
+import { Contact } from "@/components/contact";
+import { FlightRow, StayRow, TaskRow } from "@/components/rows";
+import { TransferCard } from "@/components/transfer-card";
+import { DignitaryForm } from "../dignitary-form";
+import { deleteDignitary, saveDignitary } from "../actions";
+import type { DignitaryContact } from "@/lib/types";
+
+export default async function DignitaryPage({ params }: PageProps<"/dignitaries/[id]">) {
+  const { id } = await params;
+  const me = await requireMember();
+  const world = await loadWorld();
+  const d = world.byId.dignitary.get(id);
+  if (!d) notFound();
+  const supabase = await getSupabase();
+  const { data } = await supabase.from("dignitary_contacts").select("*").eq("dignitary_id", id).maybeSingle();
+  const contact = data as DignitaryContact | null;
+  const manager = isManager(me);
+  const stays = world.stays.filter((s) => s.dignitary_id === id);
+  const flights = world.flights.filter((f) => f.dignitary_id === id);
+  const transfers = world.transfers.filter((t) => t.dignitary_id === id);
+  const tasks = world.tasks.filter((t) => t.dignitary_id === id);
+  const add = (href: string) =>
+    manager ? (
+      <LinkButton href={href} size="sm" variant="ghost">
+        <Plus size={14} /> Add
+      </LinkButton>
+    ) : null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={d.full_name}
+        sub={[d.designation, d.organization].filter(Boolean).join(", ")}
+        actions={
+          manager && (
+            <ConfirmButton action={deleteDignitary.bind(null, d.id)} message={`Delete ${d.full_name} and all their stays, flights and transfers?`} size="sm">
+              Delete
+            </ConfirmButton>
+          )
+        }
+      />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-1">
+          <CardHeader title="Details" />
+          <dl className="divide-y divide-border px-4 py-2">
+            <KV k="Category">{d.category ? <Badge>{d.category}</Badge> : null}</KV>
+            <KV k="Liaison">{d.liaison_id ? personName(world.byId.profile.get(d.liaison_id)) : null}</KV>
+            <KV k="Diet">{d.diet}</KV>
+            <KV k="Accessibility">{d.accessibility}</KV>
+            <KV k="Protocol">{d.protocol_notes}</KV>
+            <KV k="Notes">{d.notes}</KV>
+          </dl>
+          <div className="space-y-2 border-t border-border px-4 py-3">
+            {contact ? (
+              <>
+                <Contact phone={contact.phone} name="Guest" />
+                {contact.alt_contact_phone && <Contact phone={contact.alt_contact_phone} name={contact.alt_contact_name ?? "PA"} />}
+                {contact.email && <div className="text-sm text-muted">{contact.email}</div>}
+              </>
+            ) : (
+              <p className="text-xs text-muted">Contact details are visible to coordinators, the liaison and escorts.</p>
+            )}
+          </div>
+        </Card>
+        <div className="space-y-6 lg:col-span-2">
+          <Card>
+            <CardHeader title="Accommodation" action={add(`/stays/new?dignitary=${id}`)} />
+            <div className="divide-y divide-border">
+              {stays.length ? stays.map((s) => <StayRow key={s.id} s={s} world={world} showGuest={false} />) : <Empty>No stay yet.</Empty>}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Flights" action={add(`/flights/new?dignitary=${id}`)} />
+            <div className="divide-y divide-border">
+              {flights.length ? flights.map((f) => <FlightRow key={f.id} f={f} world={world} showGuest={false} />) : <Empty>No flights yet.</Empty>}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Road transfers" action={add(`/transfers/new?dignitary=${id}`)} />
+            <div className="divide-y divide-border">
+              {transfers.length ? (
+                transfers.map((t) => <TransferCard key={t.id} t={t} world={world} canEdit={manager || t.escort_id === me.id} />)
+              ) : (
+                <Empty>No transfers yet.</Empty>
+              )}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Tasks" action={add(`/tasks/new?dignitary=${id}`)} />
+            <div className="divide-y divide-border">
+              {tasks.length ? tasks.map((t) => <TaskRow key={t.id} t={t} world={world} />) : <Empty>No tasks.</Empty>}
+            </div>
+          </Card>
+        </div>
+      </div>
+      {manager && (
+        <Card>
+          <CardHeader title="Edit details" />
+          <div className="p-4">
+            <DignitaryForm action={saveDignitary.bind(null, d.id)} d={d} contact={contact} profiles={world.profiles} />
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}

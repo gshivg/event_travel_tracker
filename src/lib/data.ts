@@ -1,0 +1,65 @@
+import "server-only";
+import { cache } from "react";
+import { getSupabase } from "./auth";
+import { DEFAULT_SETTINGS } from "./schedule";
+import type { Dignitary, Flight, Place, Profile, Settings, Stay, Task, Transfer, Vehicle } from "./types";
+
+export interface World {
+  dignitaries: Dignitary[];
+  stays: Stay[];
+  flights: Flight[];
+  transfers: Transfer[];
+  vehicles: Vehicle[];
+  places: Place[];
+  profiles: Profile[];
+  tasks: Task[];
+  settings: Settings;
+  byId: {
+    dignitary: Map<string, Dignitary>;
+    place: Map<string, Place>;
+    vehicle: Map<string, Vehicle>;
+    profile: Map<string, Profile>;
+    flight: Map<string, Flight>;
+  };
+}
+
+const index = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
+
+/** The whole event fits comfortably in memory (≈50 guests), so pages load everything once per request. */
+export const loadWorld = cache(async (): Promise<World> => {
+  const supabase = await getSupabase();
+  const [d, s, f, t, v, p, pr, tk, st] = await Promise.all([
+    supabase.from("dignitaries").select("*").order("full_name"),
+    supabase.from("stays").select("*").order("check_in", { nullsFirst: false }),
+    supabase.from("flights").select("*").order("scheduled_arr", { nullsFirst: false }),
+    supabase.from("transfers").select("*").order("pickup_at", { nullsFirst: false }),
+    supabase.from("vehicles").select("*").order("reg_number"),
+    supabase.from("places").select("*").order("name"),
+    supabase.from("profiles").select("*").order("full_name"),
+    supabase.from("tasks").select("*").order("due_at", { nullsFirst: false }),
+    supabase.from("app_settings").select("*").eq("id", 1).maybeSingle(),
+  ]);
+  const world = {
+    dignitaries: (d.data ?? []) as Dignitary[],
+    stays: (s.data ?? []) as Stay[],
+    flights: (f.data ?? []) as Flight[],
+    transfers: (t.data ?? []) as Transfer[],
+    vehicles: (v.data ?? []) as Vehicle[],
+    places: (p.data ?? []) as Place[],
+    profiles: (pr.data ?? []) as Profile[],
+    tasks: (tk.data ?? []) as Task[],
+    settings: { ...DEFAULT_SETTINGS, ...((st.data as Partial<Settings>) ?? {}) },
+  };
+  return {
+    ...world,
+    byId: {
+      dignitary: index(world.dignitaries),
+      place: index(world.places),
+      vehicle: index(world.vehicles),
+      profile: index(world.profiles),
+      flight: index(world.flights),
+    },
+  };
+});
+
+export const personName = (p?: Profile | null) => (p ? p.full_name || p.email.split("@")[0] : "Unassigned");

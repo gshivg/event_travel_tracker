@@ -1,0 +1,576 @@
+-- =====================================================================
+-- IEEE WANTS – Travel & Accommodation Tracker
+-- Run this whole file ONCE in Supabase → SQL Editor → New query → Run.
+-- It is safe to re-run on an empty project only.
+-- =====================================================================
+
+
+-- ---------- Enums ----------------------------------------------------
+create type public.app_role        as enum ('admin', 'coordinator', 'volunteer');
+create type public.place_kind      as enum ('airport', 'station', 'hotel', 'guest_house', 'campus', 'other');
+create type public.stay_status     as enum ('planned', 'booked', 'checked_in', 'checked_out', 'cancelled');
+create type public.flight_direction as enum ('arrival', 'departure');
+create type public.transfer_kind   as enum ('pickup', 'drop', 'local');
+create type public.transfer_status as enum ('planned', 'dispatched', 'at_pickup', 'in_transit', 'completed', 'cancelled');
+create type public.task_status     as enum ('todo', 'in_progress', 'blocked', 'done');
+create type public.task_priority   as enum ('low', 'medium', 'high', 'urgent');
+create type public.task_category   as enum ('accommodation', 'air', 'road', 'general');
+
+-- ---------- People & access -----------------------------------------
+-- The invite list. Only emails in here can sign in.
+create table public.allowed_emails (
+  email      text primary key check (email = lower(email)),
+  role       public.app_role not null default 'volunteer',
+  full_name  text,
+  created_at timestamptz not null default now()
+);
+
+create table public.profiles (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  email      text not null unique,
+  full_name  text,
+  phone      text,
+  role       public.app_role not null default 'volunteer',
+  active     boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- Role helpers (security definer so RLS policies can call them cheaply)
+create or replace function public.my_role() returns public.app_role
+language sql stable security definer set search_path = '' as $$
+  select role from public.profiles where id = auth.uid() and active
+$$;
+
+create or replace function public.is_member() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.my_role() is not null
+$$;
+
+create or replace function public.is_manager() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(public.my_role() in ('admin', 'coordinator'), false)
+$$;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(public.my_role() = 'admin', false)
+$$;
+
+-- Block sign-ups from emails that are not on the invite list.
+create or replace function public.check_allowed_email() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.allowed_emails where email = lower(new.email)) then
+    raise exception 'EMAIL_NOT_INVITED: % is not on the invite list', new.email;
+  end if;
+  return new;
+end $$;
+
+create trigger before_auth_user_created
+  before insert on auth.users
+  for each row execute function public.check_allowed_email();
+
+-- Create the profile on first sign-in.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles (id, email, full_name, role)
+  select new.id,
+         lower(new.email),
+         coalesce(a.full_name, new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'),
+         a.role
+  from public.allowed_emails a
+  where a.email = lower(new.email)
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Keep profiles in sync with the invite list (role change / removal).
+create or replace function public.sync_allowed_email() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    update public.profiles set active = false where email = old.email;
+    return old;
+  end if;
+  update public.profiles
+     set role = new.role, active = true,
+         full_name = coalesce(public.profiles.full_name, new.full_name)
+   where email = new.email;
+  return new;
+end $$;
+
+create trigger allowed_emails_sync
+  after insert or update or delete on public.allowed_emails
+  for each row execute function public.sync_allowed_email();
+
+-- Only admins may change role/active on a profile.
+-- SECURITY INVOKER on purpose: current_user is the API role ("authenticated")
+-- for requests from the app, and "postgres" inside the invite-list sync trigger.
+create or replace function public.guard_profile_update() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if (new.role is distinct from old.role or new.active is distinct from old.active
+      or new.email is distinct from old.email)
+     and current_user in ('authenticated', 'anon') then
+    raise exception 'Roles are changed from the Team page (invite list) only';
+  end if;
+  return new;
+end $$;
+
+create trigger profiles_guard
+  before update on public.profiles
+  for each row execute function public.guard_profile_update();
+
+-- ---------- Places, settings, routes --------------------------------
+create table public.places (
+  id            uuid primary key default gen_random_uuid(),
+  name          text not null,
+  kind          public.place_kind not null default 'other',
+  code          text,
+  address       text,
+  lat           double precision,
+  lng           double precision,
+  contact_phone text,
+  notes         text,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+-- Single-row settings used for dispatch-time calculations.
+create table public.app_settings (
+  id                    int primary key default 1 check (id = 1),
+  event_name            text not null default 'IEEE WANTS',
+  traffic_buffer_pct    int not null default 30,   -- extra % on top of map travel time
+  fixed_buffer_min      int not null default 15,   -- extra minutes on every trip
+  airport_reporting_min int not null default 120,  -- reach airport this long before departure
+  arrival_exit_min      int not null default 30,   -- time from landing to guest reaching the car
+  driver_lead_min       int not null default 20,   -- driver reaches hotel this early for drops
+  updated_at            timestamptz not null default now()
+);
+insert into public.app_settings (id) values (1);
+
+-- Cached travel times between places (from OpenStreetMap / OSRM).
+create table public.routes (
+  from_place_id uuid not null references public.places (id) on delete cascade,
+  to_place_id   uuid not null references public.places (id) on delete cascade,
+  minutes       int not null,
+  km            numeric(8, 1) not null,
+  checked_at    timestamptz not null default now(),
+  primary key (from_place_id, to_place_id)
+);
+
+-- ---------- Dignitaries ---------------------------------------------
+create table public.dignitaries (
+  id             uuid primary key default gen_random_uuid(),
+  full_name      text not null,
+  designation    text,
+  organization   text,
+  category       text,                -- e.g. Chief Guest, Keynote, Speaker, Guest
+  diet           text,
+  accessibility  text,
+  protocol_notes text,
+  notes          text,
+  liaison_id     uuid references public.profiles (id) on delete set null,
+  created_by     uuid default auth.uid() references public.profiles (id) on delete set null,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+
+-- Contact details kept separately so access can be restricted.
+create table public.dignitary_contacts (
+  dignitary_id      uuid primary key references public.dignitaries (id) on delete cascade,
+  phone             text,
+  email             text,
+  alt_contact_name  text,
+  alt_contact_phone text,
+  updated_at        timestamptz not null default now()
+);
+
+-- ---------- Accommodation -------------------------------------------
+create table public.stays (
+  id           uuid primary key default gen_random_uuid(),
+  dignitary_id uuid not null references public.dignitaries (id) on delete cascade,
+  place_id     uuid references public.places (id) on delete restrict,
+  room_number  text,
+  check_in     timestamptz,
+  check_out    timestamptz,
+  status       public.stay_status not null default 'planned',
+  sharing_with text,
+  notes        text,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+-- ---------- Air ------------------------------------------------------
+create table public.flights (
+  id               uuid primary key default gen_random_uuid(),
+  dignitary_id     uuid not null references public.dignitaries (id) on delete cascade,
+  direction        public.flight_direction not null,
+  flight_number    text not null,
+  airline          text,
+  origin           text,
+  destination      text,
+  airport_id       uuid references public.places (id) on delete set null, -- our end (DED / DEL)
+  terminal         text,
+  scheduled_dep    timestamptz,
+  scheduled_arr    timestamptz,
+  estimated_dep    timestamptz,
+  estimated_arr    timestamptz,
+  live_status      text,
+  live_checked_at  timestamptz,
+  pnr              text,
+  ticket_path      text,
+  notes            text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+-- ---------- Road -----------------------------------------------------
+create table public.vehicles (
+  id           uuid primary key default gen_random_uuid(),
+  reg_number   text not null unique,
+  vehicle_type text,
+  capacity     int,
+  driver_name  text,
+  driver_phone text,
+  vendor       text,
+  notes        text,
+  active       boolean not null default true,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create table public.transfers (
+  id               uuid primary key default gen_random_uuid(),
+  dignitary_id     uuid not null references public.dignitaries (id) on delete cascade,
+  flight_id        uuid references public.flights (id) on delete set null,
+  kind             public.transfer_kind not null default 'local',
+  from_place_id    uuid references public.places (id) on delete restrict,
+  to_place_id      uuid references public.places (id) on delete restrict,
+  pickup_at        timestamptz,   -- guest gets into the car
+  dispatch_at      timestamptz,   -- driver must leave by
+  reach_by         timestamptz,   -- driver at airport (arrival) / guest at airport (departure)
+  travel_min       int,
+  distance_km      numeric(8, 1),
+  auto_schedule    boolean not null default true,
+  vehicle_id       uuid references public.vehicles (id) on delete set null,
+  escort_id        uuid references public.profiles (id) on delete set null,
+  status           public.transfer_status not null default 'planned',
+  notes            text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+
+-- ---------- Tasks ----------------------------------------------------
+create table public.tasks (
+  id           uuid primary key default gen_random_uuid(),
+  title        text not null,
+  description  text,
+  category     public.task_category not null default 'general',
+  status       public.task_status not null default 'todo',
+  priority     public.task_priority not null default 'medium',
+  due_at       timestamptz,
+  dignitary_id uuid references public.dignitaries (id) on delete set null,
+  assignee_id  uuid references public.profiles (id) on delete set null,
+  created_by   uuid default auth.uid() references public.profiles (id) on delete set null,
+  completed_at timestamptz,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+create table public.task_comments (
+  id         uuid primary key default gen_random_uuid(),
+  task_id    uuid not null references public.tasks (id) on delete cascade,
+  author_id  uuid default auth.uid() references public.profiles (id) on delete set null,
+  body       text not null,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Notifications & activity --------------------------------
+create table public.notifications (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  title      text not null,
+  body       text,
+  link       text,
+  read_at    timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table public.activity_log (
+  id         bigint generated always as identity primary key,
+  actor_id   uuid,
+  actor_name text,
+  entity     text not null,
+  entity_id  text,
+  action     text not null,
+  summary    text,
+  changed    text[],
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Indexes --------------------------------------------------
+create index on public.stays (dignitary_id);
+create index on public.stays (place_id);
+create index on public.flights (dignitary_id);
+create index on public.transfers (dignitary_id);
+create index on public.transfers (vehicle_id);
+create index on public.transfers (escort_id);
+create index on public.transfers (dispatch_at);
+create index on public.tasks (assignee_id);
+create index on public.tasks (status);
+create index on public.task_comments (task_id);
+create index on public.notifications (user_id, read_at);
+create index on public.activity_log (created_at desc);
+
+-- ---------- updated_at ----------------------------------------------
+create or replace function public.touch_updated_at() returns trigger
+language plpgsql as $$
+begin
+  new.updated_at = now();
+  return new;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['places','app_settings','dignitaries','dignitary_contacts','stays','flights','vehicles','transfers','tasks']
+  loop
+    execute format('create trigger %I_touch before update on public.%I for each row execute function public.touch_updated_at()', t, t);
+  end loop;
+end $$;
+
+-- Task completion timestamp
+create or replace function public.task_completed_at() returns trigger
+language plpgsql as $$
+begin
+  if new.status = 'done' and (tg_op = 'INSERT' or old.status is distinct from 'done') then
+    new.completed_at = now();
+  elsif new.status <> 'done' then
+    new.completed_at = null;
+  end if;
+  return new;
+end $$;
+
+create trigger tasks_completed_at before insert or update on public.tasks
+  for each row execute function public.task_completed_at();
+
+-- ---------- Activity log (who changed what) --------------------------
+create or replace function public.log_activity() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  rec     jsonb;
+  oldrec  jsonb;
+  label   text;
+  changes text[];
+  actor   text;
+begin
+  if tg_op = 'DELETE' then rec := to_jsonb(old); else rec := to_jsonb(new); end if;
+  label := coalesce(rec ->> 'full_name', rec ->> 'title', rec ->> 'name', rec ->> 'reg_number',
+                    rec ->> 'flight_number', rec ->> 'email', rec ->> 'room_number', rec ->> 'kind');
+  if tg_op = 'UPDATE' then
+    oldrec := to_jsonb(old);
+    select array_agg(key) into changes
+      from jsonb_each(rec) n
+     where n.key not in ('updated_at', 'live_checked_at')
+       and n.value is distinct from oldrec -> n.key;
+    if changes is null then return new; end if;
+  end if;
+  select coalesce(full_name, email) into actor from public.profiles where id = auth.uid();
+  insert into public.activity_log (actor_id, actor_name, entity, entity_id, action, summary, changed)
+  values (auth.uid(), actor, tg_table_name,
+          coalesce(rec ->> 'id', rec ->> 'dignitary_id', rec ->> 'email'),
+          lower(tg_op), label, changes);
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['allowed_emails','places','dignitaries','dignitary_contacts','stays','flights','vehicles','transfers','tasks','app_settings']
+  loop
+    execute format('create trigger %I_log after insert or update or delete on public.%I for each row execute function public.log_activity()', t, t);
+  end loop;
+end $$;
+
+-- ---------- In-app notifications ------------------------------------
+create or replace function public.notify_task() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.assignee_id is not null
+     and new.assignee_id is distinct from auth.uid()
+     and (tg_op = 'INSERT' or new.assignee_id is distinct from old.assignee_id) then
+    insert into public.notifications (user_id, title, body, link)
+    values (new.assignee_id, 'New task assigned to you', new.title, '/tasks/' || new.id);
+  end if;
+  if tg_op = 'UPDATE' and new.status is distinct from old.status
+     and new.created_by is not null and new.created_by is distinct from auth.uid()
+     and new.created_by is distinct from new.assignee_id then
+    insert into public.notifications (user_id, title, body, link)
+    values (new.created_by, 'Task is now ' || replace(new.status::text, '_', ' '), new.title, '/tasks/' || new.id);
+  end if;
+  return new;
+end $$;
+
+create trigger tasks_notify after insert or update on public.tasks
+  for each row execute function public.notify_task();
+
+create or replace function public.notify_comment() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare t record;
+begin
+  select id, title, assignee_id, created_by into t from public.tasks where id = new.task_id;
+  insert into public.notifications (user_id, title, body, link)
+  select distinct u, 'New comment on: ' || t.title, left(new.body, 140), '/tasks/' || t.id
+  from unnest(array[t.assignee_id, t.created_by]) as u
+  where u is not null and u is distinct from new.author_id;
+  return new;
+end $$;
+
+create trigger comments_notify after insert on public.task_comments
+  for each row execute function public.notify_comment();
+
+create or replace function public.notify_transfer() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare dname text;
+begin
+  if new.escort_id is not null and new.escort_id is distinct from auth.uid()
+     and (tg_op = 'INSERT' or new.escort_id is distinct from old.escort_id) then
+    select full_name into dname from public.dignitaries where id = new.dignitary_id;
+    insert into public.notifications (user_id, title, body, link)
+    values (new.escort_id, 'You are escorting a ' || new.kind::text, dname, '/transfers/' || new.id);
+  end if;
+  return new;
+end $$;
+
+create trigger transfers_notify after insert or update on public.transfers
+  for each row execute function public.notify_transfer();
+
+-- ---------- Row Level Security --------------------------------------
+alter table public.allowed_emails     enable row level security;
+alter table public.profiles           enable row level security;
+alter table public.places             enable row level security;
+alter table public.app_settings       enable row level security;
+alter table public.routes             enable row level security;
+alter table public.dignitaries        enable row level security;
+alter table public.dignitary_contacts enable row level security;
+alter table public.stays              enable row level security;
+alter table public.flights            enable row level security;
+alter table public.vehicles           enable row level security;
+alter table public.transfers          enable row level security;
+alter table public.tasks              enable row level security;
+alter table public.task_comments      enable row level security;
+alter table public.notifications      enable row level security;
+alter table public.activity_log       enable row level security;
+
+-- Invite list: admins manage, coordinators can view
+create policy "invite read"  on public.allowed_emails for select using (public.is_manager());
+create policy "invite write" on public.allowed_emails for all using (public.is_admin()) with check (public.is_admin());
+
+-- Profiles: every member can see the team; you edit yourself, admins edit anyone
+create policy "profiles read"       on public.profiles for select using (public.is_member() or id = auth.uid());
+create policy "profiles update own" on public.profiles for update using (id = auth.uid() or public.is_admin())
+  with check (id = auth.uid() or public.is_admin());
+
+-- Shared operational data: members read, coordinators/admins write
+do $$
+declare t text;
+begin
+  foreach t in array array['places','routes','dignitaries','stays','flights','vehicles']
+  loop
+    execute format('create policy "%s read"  on public.%I for select using (public.is_member())', t, t);
+    execute format('create policy "%s write" on public.%I for all using (public.is_manager()) with check (public.is_manager())', t, t);
+  end loop;
+end $$;
+
+-- Any member may cache a computed route
+create policy "routes insert member" on public.routes for insert with check (public.is_member());
+create policy "routes update member" on public.routes for update using (public.is_member()) with check (public.is_member());
+
+-- Settings: members read, admins write
+create policy "settings read"  on public.app_settings for select using (public.is_member());
+create policy "settings write" on public.app_settings for update using (public.is_admin()) with check (public.is_admin());
+
+-- Dignitary contacts: coordinators/admins, the liaison, and escorts of that guest
+create policy "contacts read" on public.dignitary_contacts for select using (
+  public.is_manager()
+  or exists (select 1 from public.dignitaries d where d.id = dignitary_id and d.liaison_id = auth.uid())
+  or exists (select 1 from public.transfers tr where tr.dignitary_id = dignitary_contacts.dignitary_id and tr.escort_id = auth.uid())
+);
+create policy "contacts write" on public.dignitary_contacts for all using (public.is_manager()) with check (public.is_manager());
+
+-- Transfers: members read, managers write, the escort may update (status)
+create policy "transfers read"   on public.transfers for select using (public.is_member());
+create policy "transfers write"  on public.transfers for all using (public.is_manager()) with check (public.is_manager());
+create policy "transfers escort" on public.transfers for update using (escort_id = auth.uid() and public.is_member())
+  with check (escort_id = auth.uid());
+
+-- Any member may refresh a flight's live status and re-time the linked transfers
+-- (only these columns, through these two functions).
+create or replace function public.set_flight_live(
+  p_id uuid, p_status text, p_est_dep timestamptz, p_est_arr timestamptz
+) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_member() then raise exception 'Not allowed'; end if;
+  update public.flights
+     set live_status = p_status,
+         estimated_dep = coalesce(p_est_dep, estimated_dep),
+         estimated_arr = coalesce(p_est_arr, estimated_arr),
+         live_checked_at = now()
+   where id = p_id;
+end $$;
+
+create or replace function public.set_transfer_schedule(
+  p_id uuid, p_pickup timestamptz, p_dispatch timestamptz, p_reach timestamptz,
+  p_travel_min int, p_km numeric
+) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_member() then raise exception 'Not allowed'; end if;
+  update public.transfers
+     set pickup_at = p_pickup, dispatch_at = p_dispatch, reach_by = p_reach,
+         travel_min = p_travel_min, distance_km = p_km
+   where id = p_id and auto_schedule;
+end $$;
+
+-- Tasks: members read all; managers write; assignee may update their own task
+create policy "tasks read"     on public.tasks for select using (public.is_member());
+create policy "tasks manage"   on public.tasks for all using (public.is_manager()) with check (public.is_manager());
+create policy "tasks assignee" on public.tasks for update using (assignee_id = auth.uid() and public.is_member())
+  with check (assignee_id = auth.uid());
+
+create policy "comments read"   on public.task_comments for select using (public.is_member());
+create policy "comments insert" on public.task_comments for insert with check (public.is_member() and author_id = auth.uid());
+create policy "comments delete" on public.task_comments for delete using (author_id = auth.uid() or public.is_admin());
+
+create policy "notifications own" on public.notifications for select using (user_id = auth.uid());
+create policy "notifications mark" on public.notifications for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "notifications del" on public.notifications for delete using (user_id = auth.uid());
+
+create policy "activity read" on public.activity_log for select using (public.is_manager());
+
+-- ---------- Private storage for tickets ------------------------------
+insert into storage.buckets (id, name, public) values ('tickets', 'tickets', false)
+on conflict (id) do nothing;
+
+create policy "tickets read"   on storage.objects for select using (bucket_id = 'tickets' and public.is_member());
+create policy "tickets insert" on storage.objects for insert with check (bucket_id = 'tickets' and public.is_manager());
+create policy "tickets update" on storage.objects for update using (bucket_id = 'tickets' and public.is_manager());
+create policy "tickets delete" on storage.objects for delete using (bucket_id = 'tickets' and public.is_manager());
+
+-- ---------- Starter places (edit or add more in the app) --------------
+-- Coordinates are approximate; check them in the app and adjust if needed.
+insert into public.places (name, kind, code, address, lat, lng) values
+  ('Jolly Grant Airport, Dehradun',         'airport', 'DED', 'Jolly Grant, Dehradun, Uttarakhand',  30.1897, 78.1803),
+  ('Indira Gandhi International Airport T3', 'airport', 'DEL', 'Terminal 3, IGI Airport, New Delhi',   28.5555, 77.0870),
+  ('Indira Gandhi International Airport T1', 'airport', 'DEL', 'Terminal 1, IGI Airport, New Delhi',   28.5665, 77.1210),
+  ('Haridwar Junction Railway Station',      'station', 'HW',  'Haridwar, Uttarakhand',               29.9475, 78.1600),
+  ('Roorkee Railway Station',                'station', 'RK',  'Roorkee, Uttarakhand',                29.8615, 77.8915),
+  ('IIT Roorkee (Main Building)',            'campus',  'IITR','IIT Roorkee, Roorkee, Uttarakhand',   29.8649, 77.8966);

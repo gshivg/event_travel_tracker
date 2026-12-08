@@ -1,0 +1,90 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import type { World } from "@/lib/data";
+import { personName } from "@/lib/data";
+import { fmtDateTime, fmtDuration, fmtTime, relative, nowMs } from "@/lib/time";
+import { LABELS, type Transfer } from "@/lib/types";
+import { directionsHref } from "@/lib/phone";
+import { Contact } from "./contact";
+import { QuickSelect } from "./forms";
+import { opts } from "./status";
+import { Badge, cx } from "./ui";
+import { setTransferStatus } from "@/app/(app)/transfers/actions";
+import { driverMessage } from "@/lib/messages";
+
+export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transfer; world: World; canEdit: boolean; showDate?: boolean }) {
+  const d = world.byId.dignitary.get(t.dignitary_id);
+  const from = t.from_place_id ? world.byId.place.get(t.from_place_id) : null;
+  const to = t.to_place_id ? world.byId.place.get(t.to_place_id) : null;
+  const v = t.vehicle_id ? world.byId.vehicle.get(t.vehicle_id) : null;
+  const esc = t.escort_id ? world.byId.profile.get(t.escort_id) : null;
+  const f = t.flight_id ? world.byId.flight.get(t.flight_id) : null;
+  const now = nowMs();
+  const overdue = t.status === "planned" && t.dispatch_at && +new Date(t.dispatch_at) < now;
+  const soon = t.status === "planned" && t.dispatch_at && +new Date(t.dispatch_at) - now < 60 * 60_000 && !overdue;
+  const fmt = showDate ? fmtDateTime : fmtTime;
+  const dir = directionsHref(from, to);
+
+  return (
+    <div className={cx("space-y-3 px-4 py-3", overdue && "bg-red-500/5")}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <Link href={`/transfers/${t.id}`} className="font-medium hover:underline">
+            {d?.full_name ?? "Guest"}
+          </Link>
+          <span className="ml-2 text-xs text-muted">{LABELS.transferKind[t.kind]}</span>
+          {f && (
+            <span className="ml-2 text-xs text-muted">
+              · {f.flight_number} {f.live_status ? `(${f.live_status})` : ""}
+            </span>
+          )}
+          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-sm text-muted">
+            {from?.name ?? "?"} <ArrowRight size={12} /> {to?.name ?? "?"}
+            {t.travel_min != null && <span>· {fmtDuration(t.travel_min)} drive{t.distance_km ? `, ${t.distance_km} km` : ""}</span>}
+            {dir && (
+              <a href={dir} target="_blank" rel="noreferrer" className="underline">
+                map
+              </a>
+            )}
+          </div>
+        </div>
+        {canEdit ? (
+          <QuickSelect action={setTransferStatus.bind(null, t.id)} name="status" value={t.status} options={opts(LABELS.transferStatus)} />
+        ) : (
+          <Badge>{LABELS.transferStatus[t.status]}</Badge>
+        )}
+      </div>
+      <div className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
+        <div>
+          <span className="text-muted">Driver leaves </span>
+          <span className={cx("font-medium tabular-nums", overdue && "text-danger", soon && "text-warn")}>{fmt(t.dispatch_at)}</span>
+          {t.dispatch_at && t.status === "planned" && <span className="ml-1 text-xs text-muted">({relative(t.dispatch_at, now)})</span>}
+        </div>
+        <div>
+          <span className="text-muted">Guest in car </span>
+          <span className="font-medium tabular-nums">{fmt(t.pickup_at)}</span>
+        </div>
+        <div>
+          <span className="text-muted">{t.kind === "pickup" ? "At airport by " : "Reach by "}</span>
+          <span className="font-medium tabular-nums">{fmt(t.reach_by)}</span>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {v ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge>{v.reg_number}</Badge>
+            <Contact phone={v.driver_phone} name={v.driver_name} message={driverMessage(t, world)} />
+          </div>
+        ) : (
+          <span className="text-sm text-danger">No vehicle assigned</span>
+        )}
+        {esc && (
+          <div className="text-sm">
+            <span className="text-muted">Escort: </span>
+            <Contact phone={esc.phone} name={personName(esc)} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
