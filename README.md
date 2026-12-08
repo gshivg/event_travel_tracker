@@ -1,4 +1,4 @@
-# Travel Desk: IEEE WANTS, IIT Roorkee
+# Travel Desk: IEEE ANTS, IIT Roorkee
 
 A private web app for the travel & accommodation team: dignitaries, where they stay, their flights,
 road transfers (vehicle number + driver contact), tasks, and who is doing what.

@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       </div>
       <div className="w-full max-w-sm space-y-6">
         <div className="space-y-1">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted">IEEE WANTS · IIT Roorkee</div>
+          <div className="text-xs font-medium uppercase tracking-wider text-muted">IEEE ANTS · IIT Roorkee</div>
           <h1 className="text-2xl font-semibold tracking-tight">Travel Desk</h1>
           <p className="text-sm text-muted">Accommodation and travel for our guests. Invited team members only.</p>
         </div>

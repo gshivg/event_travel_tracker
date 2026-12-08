@@ -15,7 +15,7 @@ async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
   const { error } = await supabase
     .from("app_settings")
     .update({
-      event_name: str(fd, "event_name") ?? "IEEE WANTS",
+      event_name: str(fd, "event_name") ?? "IEEE ANTS",
       traffic_buffer_pct: n("traffic_buffer_pct", 0, 300),
       fixed_buffer_min: n("fixed_buffer_min", 0, 240),
       airport_reporting_min: n("airport_reporting_min", 30, 300),

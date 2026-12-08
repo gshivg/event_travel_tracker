@@ -25,6 +25,13 @@ export async function updateSession(request: NextRequest) {
   const signedIn = !!data?.claims;
   const path = request.nextUrl.pathname;
 
+  // If Supabase falls back to the Site URL (e.g. "/?code=…"), finish the sign-in anyway.
+  if (!signedIn && request.nextUrl.searchParams.has("code") && !path.startsWith("/auth/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
+
   if (!signedIn && !PUBLIC_PATHS.some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

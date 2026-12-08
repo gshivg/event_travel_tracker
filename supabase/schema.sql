@@ -1,5 +1,5 @@
 -- =====================================================================
--- IEEE WANTS – Travel & Accommodation Tracker
+-- IEEE ANTS – Travel & Accommodation Tracker
 -- Run this whole file ONCE in Supabase → SQL Editor → New query → Run.
 -- It is safe to re-run on an empty project only.
 -- =====================================================================
@@ -144,7 +144,7 @@ create table public.places (
 -- Single-row settings used for dispatch-time calculations.
 create table public.app_settings (
   id                    int primary key default 1 check (id = 1),
-  event_name            text not null default 'IEEE WANTS',
+  event_name            text not null default 'IEEE ANTS',
   traffic_buffer_pct    int not null default 30,   -- extra % on top of map travel time
   fixed_buffer_min      int not null default 15,   -- extra minutes on every trip
   airport_reporting_min int not null default 120,  -- reach airport this long before departure

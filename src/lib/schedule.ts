@@ -2,7 +2,7 @@ import type { Flight, Settings, Transfer, TransferKind } from "./types";
 import { addMinutes } from "./time";
 
 export const DEFAULT_SETTINGS: Settings = {
-  event_name: "IEEE WANTS",
+  event_name: "IEEE ANTS",
   traffic_buffer_pct: 30,
   fixed_buffer_min: 15,
   airport_reporting_min: 120,

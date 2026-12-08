@@ -7,8 +7,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Travel Desk · IEEE WANTS",
-  description: "Accommodation and travel tracker for IEEE WANTS, IIT Roorkee",
+  title: "Travel Desk · IEEE ANTS",
+  description: "Accommodation and travel tracker for IEEE ANTS, IIT Roorkee",
   robots: { index: false, follow: false },
 };
 
