@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getSupabase, requireManager, requireMember } from "@/lib/auth";
 import { friendly, num, str } from "@/lib/form";
 import { geocode, type GeoResult } from "@/lib/routing";
+import { isShortMapsLink, parseCoords } from "@/lib/coords";
 import type { FormState } from "@/components/forms";
 
 export async function searchPlaces(q: string): Promise<GeoResult[]> {
@@ -46,4 +47,24 @@ export async function deletePlace(id: string): Promise<void> {
   if (error) throw new Error(friendly(error));
   revalidatePath("/", "layout");
   redirect("/places");
+}
+
+/** Expand a maps.app.goo.gl share link and read the coordinates from where it points. */
+export async function resolveMapsLink(url: string): Promise<{ lat: number; lng: number } | { error: string }> {
+  await requireMember();
+  if (!isShortMapsLink(url)) return { error: "Not a Google Maps share link." };
+  let current = url.trim();
+  try {
+    for (let hop = 0; hop < 5; hop++) {
+      const found = parseCoords(current);
+      if (found) return found;
+      const res = await fetch(current, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { "User-Agent": "Mozilla/5.0" } });
+      const next = res.headers.get("location");
+      if (!next) break;
+      current = new URL(next, current).toString();
+    }
+    return parseCoords(current) ?? { error: "That link doesn't contain coordinates. In Google Maps, long-press the spot and copy the numbers instead." };
+  } catch {
+    return { error: "Couldn't open that link. In Google Maps, long-press the spot and copy the numbers instead." };
+  }
 }

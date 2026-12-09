@@ -135,3 +135,32 @@ describe("team-arranged vs self-arranged attendees", () => {
     expect(titles.some((t) => t.startsWith("No pickup"))).toBe(false);
   });
 });
+
+import { looksLikeIndia, parseCoords } from "../src/lib/coords";
+
+describe("coordinates pasted from Google Maps", () => {
+  const iitr = { lat: 29.864912, lng: 77.896612 };
+  test.each([
+    ["right-click copy", "29.864912, 77.896612"],
+    ["no space", "29.864912,77.896612"],
+    ["space only", "29.864912 77.896612"],
+    ["brackets", "(29.864912, 77.896612)"],
+    ["place link with pin", "https://www.google.com/maps/place/IIT+Roorkee/@29.8640,77.8900,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d29.864912!4d77.896612!16s"],
+    ["map centre link", "https://www.google.com/maps/@29.864912,77.896612,17z"],
+    ["q= link", "https://maps.google.com/?q=29.864912,77.896612"],
+    ["api query link", "https://www.google.com/maps/search/?api=1&query=29.864912%2C77.896612"],
+  ])("%s", (_, text) => {
+    expect(parseCoords(text)).toEqual(iitr);
+  });
+  test("degrees/minutes/seconds", () => {
+    const c = parseCoords(`29°51'53.7"N 77°53'47.8"E`)!;
+    expect(c.lat).toBeCloseTo(29.86492, 4);
+    expect(c.lng).toBeCloseTo(77.89661, 4);
+  });
+  test("rejects junk and flags swapped values", () => {
+    expect(parseCoords("Hotel Prakash")).toBeNull();
+    expect(parseCoords("123, 456")).toBeNull();
+    expect(looksLikeIndia(parseCoords("77.896612, 29.864912")!)).toBe(false);
+    expect(looksLikeIndia(iitr)).toBe(true);
+  });
+});
