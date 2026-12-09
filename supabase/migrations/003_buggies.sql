@@ -146,3 +146,6 @@ grant select, insert, update, delete on public.buggies, public.buggy_routes, pub
 grant execute on function public.report_buggy_location(text, double precision, double precision, double precision, text) to anon, authenticated;
 grant execute on function public.buggy_for_token(text) to anon, authenticated;
 grant execute on function public.buggy_create_token() to authenticated;
+
+-- Make the API see the new columns straight away.
+notify pgrst, 'reload schema';

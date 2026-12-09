@@ -199,3 +199,6 @@ select public.sync_group_trip_tasks(id) from public.group_trips;
 select public.make_buggy_incharge_task(buggy_incharge_id) from public.app_settings
  where id = 1 and buggy_incharge_id is not null
    and not exists (select 1 from public.tasks where source = 'buggies:incharge');
+
+-- Make the API see the new columns straight away.
+notify pgrst, 'reload schema';

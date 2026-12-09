@@ -20,6 +20,8 @@ export function friendly(e: { message?: string; code?: string } | null | undefin
   if (!e) return "Something went wrong";
   if (e.code === "42501" || /row-level security/i.test(e.message ?? "")) return "You don't have permission to do that.";
   if (e.code === "23505") return "That already exists (duplicate).";
+  if (e.code === "PGRST204" || e.code === "PGRST205" || e.code === "42703" || e.code === "42P01" || /schema cache|does not exist/i.test(e.message ?? ""))
+    return "The database is missing an update. An admin needs to run the newest files in supabase/migrations (Supabase → SQL Editor), in number order. See the README.";
   if (e.code === "23503") return "This is still used elsewhere (e.g. a place used by a stay or transfer).";
   return e.message ?? "Something went wrong";
 }

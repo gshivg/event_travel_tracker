@@ -16,3 +16,6 @@ update public.dignitaries d
 
 -- Show the result
 select full_name, manage_travel, manage_stay from public.dignitaries order by full_name;
+
+-- Make the API see the new columns straight away.
+notify pgrst, 'reload schema';

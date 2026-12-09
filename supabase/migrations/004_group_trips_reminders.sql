@@ -133,3 +133,6 @@ create policy "reminders delete" on public.reminders for delete
 
 grant select, insert, update, delete on public.reminders to authenticated;
 grant execute on function public.reminder_guard(), public.notify_reminder() to authenticated;
+
+-- Make the API see the new columns straight away.
+notify pgrst, 'reload schema';
