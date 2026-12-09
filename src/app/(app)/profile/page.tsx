@@ -1,3 +1,4 @@
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 import { revalidatePath } from "next/cache";
 import { getSupabase, requireMember } from "@/lib/auth";
 import { friendly, str } from "@/lib/form";
@@ -36,6 +37,7 @@ export default async function ProfilePage() {
           </Field>
         </FormGrid>
       </ActionForm>
+      <CalendarSubscribe userId={me.id} />
     </div>
   );
 }

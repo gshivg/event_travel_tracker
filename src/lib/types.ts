@@ -131,6 +131,10 @@ export interface Transfer {
   travel_min: number | null;
   distance_km: number | null;
   auto_schedule: boolean;
+  /** Which times are relevant for this trip (shown on cards, sheets and messages). */
+  show_pickup: boolean;
+  show_drop: boolean;
+  show_dispatch: boolean;
   vehicle_id: string | null;
   escort_id: string | null;
   status: TransferStatus;
@@ -151,6 +155,8 @@ export interface Task {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Set on tasks created automatically (group-trip / e-buggy in-charges). */
+  source?: string | null;
 }
 
 export interface TaskComment {

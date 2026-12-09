@@ -5,6 +5,22 @@ import type { World } from "@/lib/data";
 import { personName } from "@/lib/data";
 import { fmtDateTime, toInput } from "@/lib/time";
 import { LABELS, type Transfer } from "@/lib/types";
+import { tripTimes } from "@/lib/schedule";
+
+function timeField(name: string, flag: string, label: string, hint: string, value: string | null | undefined, shown: boolean) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted">{label}</span>
+        <label className="flex items-center gap-1.5 text-xs">
+          <input type="checkbox" name={flag} defaultChecked={shown} /> Relevant
+        </label>
+      </div>
+      <Input type="datetime-local" name={name} defaultValue={toInput(value)} />
+      <p className="text-xs text-muted">{hint}</p>
+    </div>
+  );
+}
 
 export function TransferForm({
   action,
@@ -116,16 +132,11 @@ export function TransferForm({
             </span>
           </span>
         </label>
+        <p className="text-xs text-muted">Tick the times that matter for this trip. Unticked times are hidden on the trip, timeline, duty sheets and driver message.</p>
         <FormGrid>
-          <Field label="Guest gets into the car" hint="Needed for local trips or when there is no flight.">
-            <Input type="datetime-local" name="pickup_at" defaultValue={toInput(v.pickup_at)} />
-          </Field>
-          <Field label="Driver leaves by (manual mode only)">
-            <Input type="datetime-local" name="dispatch_at" defaultValue={toInput(v.dispatch_at)} />
-          </Field>
-          <Field label="Reach destination by (manual mode only)">
-            <Input type="datetime-local" name="reach_by" defaultValue={toInput(v.reach_by)} />
-          </Field>
+          {timeField("pickup_at", "show_pickup", "Pickup time", "Guest gets into the car. Needed for local trips or when there is no flight.", v.pickup_at, v.show_pickup ?? true)}
+          {timeField("reach_by", "show_drop", "Drop time", "Guest reaches the destination. Calculated from the drive unless typed in manual mode.", t ? tripTimes(t, world.settings).drop : v.reach_by, v.show_drop ?? true)}
+          {timeField("dispatch_at", "show_dispatch", "Driver leaves by", "Typed only in manual mode.", v.dispatch_at, v.show_dispatch ?? false)}
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <input type="checkbox" name="refresh_route" /> Re-check travel time on the map
           </label>

@@ -1,7 +1,8 @@
 import type { World } from "./data";
 import { personName } from "./data";
 import { directionsHref } from "./phone";
-import { fmtDateTime } from "./time";
+import { fmtDateTime, fmtTime } from "./time";
+import { tripTimes } from "./schedule";
 import type { Transfer } from "./types";
 
 /** Ready-to-send WhatsApp message for the driver. */
@@ -12,14 +13,17 @@ export function driverMessage(t: Transfer, w: World) {
   const v = t.vehicle_id ? w.byId.vehicle.get(t.vehicle_id) : null;
   const f = t.flight_id ? w.byId.flight.get(t.flight_id) : null;
   const esc = t.escort_id ? w.byId.profile.get(t.escort_id) : null;
+  const tt = tripTimes(t, w.settings);
+  const landing = f?.direction === "arrival" ? f.estimated_arr ?? f.scheduled_arr : null;
   const lines = [
     `*${w.settings.event_name} – ${t.kind === "pickup" ? "Airport pickup" : t.kind === "drop" ? "Airport drop" : "Trip"}*`,
     `Guest: ${d?.full_name ?? ""}${d?.designation ? ` (${d.designation})` : ""}`,
-    f ? `Flight: ${f.flight_number}${f.terminal ? `, Terminal ${f.terminal}` : ""}` : null,
+    f ? `Flight: ${f.flight_number}${f.terminal ? `, Terminal ${f.terminal}` : ""}${landing ? `, lands ${fmtTime(landing)}` : ""}` : null,
     `From: ${from?.name ?? ""}`,
     `To: ${to?.name ?? ""}`,
-    `Leave by: ${fmtDateTime(t.dispatch_at)}`,
-    t.kind === "pickup" ? `Be at airport by: ${fmtDateTime(t.reach_by)}` : `Guest pickup: ${fmtDateTime(t.pickup_at)}`,
+    t.show_pickup ? `Pickup: ${fmtDateTime(tt.pickup)}` : null,
+    t.show_drop && tt.drop ? `Drop: ${fmtDateTime(tt.drop)}` : null,
+    t.show_dispatch ? `Leave by: ${fmtDateTime(tt.dispatch)}` : null,
     v ? `Vehicle: ${v.reg_number}` : null,
     esc ? `Escort: ${personName(esc)}${esc.phone ? ` ${esc.phone}` : ""}` : null,
     t.notes ? `Note: ${t.notes}` : null,

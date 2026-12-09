@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { Card, CardHeader, Empty, LinkButton, PageHeader } from "@/components/ui";
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 
 export default async function DutyIndex() {
   const me = await requireMember();
@@ -14,6 +15,9 @@ export default async function DutyIndex() {
         sub="Printable schedules for each driver and volunteer. Print, or share as PDF on WhatsApp."
         actions={<LinkButton href={`/duty/volunteer/${me.id}`} variant="primary">My duty sheet</LinkButton>}
       />
+      <div className="mb-6">
+        <CalendarSubscribe userId={me.id} />
+      </div>
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader title="Drivers" />

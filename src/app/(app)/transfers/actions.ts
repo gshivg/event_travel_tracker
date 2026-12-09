@@ -26,6 +26,9 @@ export async function saveTransfer(id: string | null, _: FormState, fd: FormData
     status: (str(fd, "status") ?? "planned") as TransferStatus,
     notes: str(fd, "notes"),
     auto_schedule: auto,
+    show_pickup: bool(fd, "show_pickup"),
+    show_drop: bool(fd, "show_drop"),
+    show_dispatch: bool(fd, "show_dispatch"),
   };
   if (!base.dignitary_id) return { error: "Choose a dignitary." };
   if (!base.from_place_id || !base.to_place_id) return { error: "Choose both the From and To places." };
@@ -62,7 +65,7 @@ export async function saveTransfer(id: string | null, _: FormState, fd: FormData
     await sendMail(
       p?.email,
       `You are escorting ${d?.full_name ?? "a guest"}`,
-      `You have been assigned as escort for a ${kind} of ${d?.full_name}.\nPickup: ${fmtDateTime(row.pickup_at)}\nDriver leaves: ${fmtDateTime(row.dispatch_at)}`,
+      `You have been assigned as escort for a ${kind} of ${d?.full_name}.\nPickup: ${fmtDateTime(row.pickup_at)}${row.show_dispatch ? `\nDriver leaves: ${fmtDateTime(row.dispatch_at)}` : ""}`,
       `/transfers/${res.data.id}`,
     );
   }

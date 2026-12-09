@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { computeSchedule, bufferedTravel, DEFAULT_SETTINGS as S } from "../src/lib/schedule";
+import { computeSchedule, bufferedTravel, tripTimes, DEFAULT_SETTINGS as S } from "../src/lib/schedule";
 import { fromInput, toInput, istDayKey, fmtTime } from "../src/lib/time";
 import { waNumber } from "../src/lib/phone";
 import { findWarnings } from "../src/lib/clashes";
@@ -85,7 +85,7 @@ describe("clash detection", () => {
   const tr = (p: Partial<Transfer>): Transfer => ({
     id: Math.random().toString(), dignitary_id: "d1", flight_id: null, kind: "local", from_place_id: "p1", to_place_id: "p2",
     pickup_at: null, dispatch_at: null, reach_by: null, travel_min: 30, distance_km: 10, auto_schedule: true,
-    vehicle_id: "v1", escort_id: null, status: "planned", notes: null, ...p,
+    vehicle_id: "v1", escort_id: null, status: "planned", notes: null, show_pickup: true, show_drop: true, show_dispatch: true, ...p,
   });
   const world = (transfers: Transfer[], groupTrips: GroupTrip[] = []): World => ({
     dignitaries: [], stays: [], flights: [], transfers, vehicles: [{ id: "v1", reg_number: "UK08", vehicle_type: null, capacity: null, driver_name: "R", driver_phone: "1", vendor: null, notes: null, active: true }],
@@ -122,6 +122,21 @@ describe("clash detection", () => {
       [trip({ vehicle_ids: ["v1"], incharge_ids: ["u1"] })],
     );
     expect(findWarnings(w, future - 86400_000 * 2).some((x) => x.level === "critical" && x.detail.startsWith("Banquet buses overlaps"))).toBe(true);
+  });
+  test("leave time not used: warn on the pickup time instead", () => {
+    const w = world([tr({ show_dispatch: false, dispatch_at: "2026-12-20T04:00:00Z", pickup_at: "2026-12-20T04:20:00Z" })]);
+    const titles = findWarnings(w, Date.parse("2026-12-20T04:10:00Z")).map((x) => x.title);
+    expect(titles.some((x) => x.startsWith("Dispatch overdue"))).toBe(false);
+    expect(titles.some((x) => x.startsWith("Pickup time passed"))).toBe(false);
+    expect(findWarnings(w, Date.parse("2026-12-20T04:30:00Z")).some((x) => x.title.startsWith("Pickup time passed"))).toBe(true);
+  });
+  test("airport pickup: drop time is worked out from the drive, not the landing time", () => {
+    // landed 10:10 IST (stored as reach_by), guest in car 10:40, 79 min drive → 30% + 15 min buffer = 118 min
+    const t = tr({ kind: "pickup", reach_by: "2026-12-17T04:40:00Z", pickup_at: "2026-12-17T05:10:00Z", dispatch_at: "2026-12-17T02:42:00Z", travel_min: 79, show_dispatch: false });
+    const tt = tripTimes(t, S);
+    expect(fmtTime(tt.pickup)).toBe("10:40");
+    expect(fmtTime(tt.drop)).toBe("12:38");
+    expect(tt.main).toBe(t.pickup_at);
   });
   test("dispatch time passed while still planned → overdue", () => {
     const w = world([tr({ dispatch_at: "2026-12-20T04:00:00Z", pickup_at: "2026-12-20T04:20:00Z" })]);
@@ -191,5 +206,41 @@ describe("in-charges typed as 'Name, phone' lines", () => {
       { name: "Dev Patel", phone: "+91 98765 43210" },
       { name: "Ravi", phone: null },
     ]);
+  });
+});
+
+import { buildIcs, fold } from "../src/lib/ics";
+import { feedEvents, type Feed } from "../src/lib/calendar-feed";
+
+describe("calendar feed", () => {
+  test("long lines fold at 75 bytes without breaking characters", () => {
+    const folded = fold("DESCRIPTION:" + "é→".repeat(60));
+    for (const line of folded.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    expect(folded.split("\r\n ").join("")).toBe("DESCRIPTION:" + "é→".repeat(60));
+  });
+  test("escort trip, in-charge duty, task and reminder become events", () => {
+    const feed: Feed = {
+      person: "Asha",
+      settings: null,
+      tasks: [{ id: "t1", title: "Confirm buses", description: null, due_at: "2026-12-18T06:30:00Z", priority: "high" }],
+      trips: [{
+        id: "x1", dignitary_id: "d", flight_id: null, kind: "pickup", from_place_id: null, to_place_id: null, pickup_at: "2026-12-17T05:10:00Z",
+        dispatch_at: "2026-12-17T02:42:00Z", reach_by: "2026-12-17T04:40:00Z", travel_min: 79, distance_km: 65, auto_schedule: true, vehicle_id: null,
+        escort_id: "me", status: "planned", notes: null, show_pickup: true, show_drop: true, show_dispatch: false,
+        guest: "Guest One", from_name: "Jolly Grant Airport", to_name: "Visitors' Hostel", vehicle: "UK08 1234", driver: "Ram", driver_phone: "9000000000", flight: "6E 101",
+      }],
+      group_trips: [{ id: "g1", title: "Banquet buses", status: "planned", starts_at: "2026-12-19T12:30:00Z", return_at: null, from_place_id: null, to_place_id: null,
+        buses_needed: 3, seats_each: 52, passengers: null, vehicle_ids: [], incharge_ids: ["me"], other_incharges: [], notes: null, from_name: "IIT Roorkee", to_name: "Homtel" }],
+      reminders: [{ id: "r1", title: "Call vendor", notes: null, remind_at: "2026-12-16T04:30:00Z" }],
+    };
+    const ics = buildIcs("IEEE ANTS · Asha", feedEvents(feed, "https://x.app"), new Date("2026-12-10T00:00:00Z"));
+    expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+    expect(ics.match(/BEGIN:VEVENT/g)?.length).toBe(4);
+    expect(ics).toContain("SUMMARY:Escort: Guest One · Airport pickup");
+    expect(ics).toContain("DTSTART:20261217T051000Z"); // starts at pickup, since driver-leaves is not used
+    expect(ics).toContain("DTEND:20261217T070800Z"); // ends at the drop time
+    expect(ics).toContain("SUMMARY:In-charge: Banquet buses");
+    expect(ics).not.toContain("Driver leaves");
+    expect(ics).toContain("Jolly Grant Airport → Visitors' Hostel");
   });
 });

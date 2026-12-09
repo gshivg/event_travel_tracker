@@ -103,6 +103,6 @@ export async function deleteRoute(id: string) {
 export async function setIncharge(fd: FormData) {
   await requireManager();
   const supabase = await getSupabase();
-  await supabase.from("app_settings").update({ buggy_incharge_id: str(fd, "incharge") }).eq("id", 1);
+  await supabase.rpc("set_buggy_incharge", { p_profile: str(fd, "incharge") });
   revalidatePath("/buggies");
 }

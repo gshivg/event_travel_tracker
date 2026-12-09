@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { isManager, requireMember } from "@/lib/auth";
 import { loadWorld } from "@/lib/data";
 import { fmtDateTime, nowMs } from "@/lib/time";
+import { tripTimes } from "@/lib/schedule";
 import { Badge, Card, Empty, LinkButton, PageHeader, Table } from "@/components/ui";
 import { Contact } from "@/components/contact";
 import { GroupTrips } from "./group-trips";
@@ -45,9 +46,10 @@ export default async function VehiclesPage() {
             </thead>
             <tbody>
               {world.vehicles.map((v) => {
+                const main = (t: (typeof world.transfers)[number]) => tripTimes(t, world.settings).main;
                 const next = world.transfers
-                  .filter((t) => t.vehicle_id === v.id && t.status !== "completed" && t.status !== "cancelled" && t.dispatch_at && +new Date(t.dispatch_at) > now - 3 * 3600_000)
-                  .sort((a, b) => +new Date(a.dispatch_at!) - +new Date(b.dispatch_at!))[0];
+                  .filter((t) => t.vehicle_id === v.id && t.status !== "completed" && t.status !== "cancelled" && main(t) && +new Date(main(t)!) > now - 3 * 3600_000)
+                  .sort((a, b) => +new Date(main(a)!) - +new Date(main(b)!))[0];
                 const trips = world.transfers.filter((t) => t.vehicle_id === v.id && t.status !== "cancelled").length;
                 return (
                   <tr key={v.id} className={v.active ? "" : "opacity-50"}>
@@ -69,7 +71,7 @@ export default async function VehiclesPage() {
                     <td className="hidden md:table-cell">
                       {next ? (
                         <Link href={`/transfers/${next.id}`} className="hover:underline">
-                          {fmtDateTime(next.dispatch_at)} · {world.byId.dignitary.get(next.dignitary_id)?.full_name}
+                          {next.show_dispatch ? "leaves" : "pickup"} {fmtDateTime(main(next))} · {world.byId.dignitary.get(next.dignitary_id)?.full_name}
                         </Link>
                       ) : (
                         <span className="text-muted">free</span>

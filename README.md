@@ -13,7 +13,7 @@ OpenStreetMap (travel times, place search) · AirLabs (optional live flight stat
 | **Attendees** | Dignitaries, speakers, students… with a type, diet, accessibility, protocol notes, liaison volunteer. Two tick-boxes per person, **"We arrange travel"** and **"We arrange stay"**, so self-arranged attendees don't raise warnings. Phone numbers are visible only to coordinators, the person's liaison and escorts. |
 | **Accommodation** | Hotel / guest house, room, check-in/out, status (planned → booked → checked in → out). |
 | **Flights** | Flight number, times, terminal, PNR, ticket upload (private). Live status from AirLabs, or update the expected time by hand. |
-| **Road transfers** | Pickup / drop / local trip, vehicle + driver, escort. **Dispatch time is calculated automatically** from the flight time + OpenStreetMap driving time + traffic buffer, and is re-calculated when a flight is delayed. |
+| **Road transfers** | Pickup / drop / local trip, vehicle + driver, escort. Each trip shows its **pickup** and **drop** times; tick "Relevant" to also show when the driver must leave. **Dispatch time is calculated automatically** from the flight time + OpenStreetMap driving time + traffic buffer, and is re-calculated when a flight is delayed. |
 | **Places** | Airports (DED, DEL), stations (Haridwar, Roorkee), campus: add more any time, find them on the map, see travel times to every hub. |
 | **E-buggies** | Campus buggies with driver call/WhatsApp, a buggy in-charge, routes through halls and hostels drawn on a campus map, and **live location** from the driver's phone (a private link, no app needed). |
 | **In-charges (group trips)** | On the Vehicles page: bus runs for groups (e.g. students to the banquet): date, from → to, buses × seats, the actual buses once known, and several in-charges (team members get notified; outsiders by name + phone). Shows on the timeline and duty sheets; warns if a bus is double-booked. |
@@ -26,6 +26,7 @@ OpenStreetMap (travel times, place search) · AirLabs (optional live flight stat
 | **One-tap contact** | Call / WhatsApp buttons everywhere; WhatsApp to a driver comes pre-filled with the full trip brief and a Google Maps route. |
 | **Import / export** | Import attendees (with who arranges travel/stay), flights, hotels and vehicles from one Excel/CSV sheet (template included). Export everything to Excel. Printable master sheet (PDF). |
 | **Duty sheets** | Printable schedule for each driver and each volunteer. |
+| **Calendar** | Everyone can add their own duties (tasks, escort trips, in-charge duties, reminders) to Google / Apple / Outlook calendar in one click from Duty sheets or Profile. Private link per person; it keeps updating. |
 | **Notifications** | In-app bell; optional email via Gmail. |
 | **Activity log** | Who changed what, when. |
 | **Dark / light mode** | Follows the phone/computer setting; toggle in the header. Mobile-first layout with bottom navigation. |
@@ -154,6 +155,7 @@ Run each new file **once** in Supabase → SQL Editor (they are safe to run twic
 | `002_attendee_arrangements.sql` | "We arrange travel / stay" tick-boxes. Existing attendees are ticked if they already have flights/cars (travel) or a room (stay). |
 | `003_buggies.sql` | E-buggies tab: campus buggies, their routes on a map, live location from the drivers' phones. Adds place types *Hostel / Bhawan* and *Hall / venue*. |
 | `004_group_trips_reminders.sql` | **In-charges** on the Vehicles page (group bus trips, e.g. banquet / Ganga Aarti, with who is responsible) and **Reminders** with tagging and sidebar alerts. |
+| `005_times_tasks_calendar.sql` | Per-trip **Relevant** tick-boxes for pickup / drop / driver-leaves times (driver-leaves hidden by default). Group-trip and e-buggy in-charges get **tasks automatically**. Personal **calendar links**. Run after 003 and 004. |
 
 A fresh install only needs `schema.sql`, which already includes every migration.
 

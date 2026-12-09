@@ -2,7 +2,7 @@ import Link from "next/link";
 import { isManager, requireMember } from "@/lib/auth";
 import { loadWorld } from "@/lib/data";
 import { findWarnings } from "@/lib/clashes";
-import { flightTime } from "@/lib/schedule";
+import { flightTime, tripTimes } from "@/lib/schedule";
 import { istDayKey, istDayRange, nowMs } from "@/lib/time";
 import { Card, CardHeader, Empty, LinkButton, PageHeader, Stat, cx } from "@/components/ui";
 import { TransferCard } from "@/components/transfer-card";
@@ -17,10 +17,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   const today = istDayRange(istDayKey(new Date()));
   const inToday = (iso: string | null) => !!iso && iso >= today.start && iso < today.end;
 
+  const mainTime = (t: (typeof world.transfers)[number]) => tripTimes(t, world.settings).main;
   const upcoming = world.transfers
-    .filter((t) => !["completed", "cancelled"].includes(t.status) && (t.dispatch_at ?? t.pickup_at))
-    .filter((t) => +new Date(t.dispatch_at ?? t.pickup_at!) < now + 12 * 3600_000)
-    .sort((a, b) => +new Date(a.dispatch_at ?? a.pickup_at!) - +new Date(b.dispatch_at ?? b.pickup_at!));
+    .filter((t) => !["completed", "cancelled"].includes(t.status) && mainTime(t))
+    .filter((t) => +new Date(mainTime(t)!) < now + 12 * 3600_000)
+    .sort((a, b) => +new Date(mainTime(a)!) - +new Date(mainTime(b)!));
   const arrivalsToday = world.flights.filter((f) => f.direction === "arrival" && inToday(flightTime(f, "arr")));
   const departuresToday = world.flights.filter((f) => f.direction === "departure" && inToday(flightTime(f, "dep")));
   const todayFlights = [...arrivalsToday, ...departuresToday].sort(

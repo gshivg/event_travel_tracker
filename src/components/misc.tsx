@@ -38,3 +38,20 @@ export function AutoRefresh({ seconds = 60 }: { seconds?: number }) {
   }, [router, seconds]);
   return null;
 }
+
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-subtle"
+      onClick={async () => {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+    >
+      {copied ? "Copied ✓" : label}
+    </button>
+  );
+}

@@ -101,8 +101,16 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
         href: `/transfers/${t.id}`,
       });
     }
-    // 6. Driver should already have left
-    if (t.status === "planned" && t.dispatch_at && +new Date(t.dispatch_at) < now) {
+    // 6. Driver should already have left (or, if the leave time isn't used, the pickup time has passed)
+    if (!t.show_dispatch && t.status === "planned" && t.pickup_at && +new Date(t.pickup_at) < now) {
+      out.push({
+        level: "critical",
+        title: `Pickup time passed: ${who}`,
+        detail: `Pickup was ${fmtTime(t.pickup_at)} and the trip is still "planned"`,
+        href: `/transfers/${t.id}`,
+      });
+    }
+    if (t.show_dispatch && t.status === "planned" && t.dispatch_at && +new Date(t.dispatch_at) < now) {
       out.push({
         level: "critical",
         title: `Dispatch overdue: ${who}`,

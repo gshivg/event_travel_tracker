@@ -80,3 +80,17 @@ export function busyWindow(t: Transfer, s: Settings): [number, number] | null {
   if (!end) return null;
   return [new Date(start).getTime(), new Date(end).getTime()];
 }
+
+/**
+ * The times people care about for a trip:
+ * pickup = guest gets into the car; drop = guest arrives at the destination; dispatch = driver leaves.
+ * For airport pickups the stored reach_by is the landing time, so the drop time is worked out from the drive.
+ * `main` is the time a trip is planned around: the driver's leave time if that is shown, else the pickup time.
+ */
+export function tripTimes(t: Transfer, s: Settings) {
+  const travel = t.travel_min == null ? null : bufferedTravel(t.travel_min, s);
+  const afterPickup = t.reach_by && t.pickup_at && +new Date(t.reach_by) > +new Date(t.pickup_at);
+  const drop = afterPickup ? t.reach_by : t.pickup_at && travel != null ? addMinutes(t.pickup_at, travel) : t.kind === "pickup" ? null : t.reach_by;
+  const main = (t.show_dispatch ? t.dispatch_at ?? t.pickup_at : t.pickup_at ?? t.dispatch_at) ?? null;
+  return { pickup: t.pickup_at, drop, dispatch: t.dispatch_at, main };
+}

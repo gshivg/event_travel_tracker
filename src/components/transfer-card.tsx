@@ -11,6 +11,7 @@ import { opts } from "./status";
 import { Badge, cx } from "./ui";
 import { setTransferStatus } from "@/app/(app)/transfers/actions";
 import { driverMessage } from "@/lib/messages";
+import { tripTimes } from "@/lib/schedule";
 
 export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transfer; world: World; canEdit: boolean; showDate?: boolean }) {
   const d = world.byId.dignitary.get(t.dignitary_id);
@@ -20,8 +21,9 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
   const esc = t.escort_id ? world.byId.profile.get(t.escort_id) : null;
   const f = t.flight_id ? world.byId.flight.get(t.flight_id) : null;
   const now = nowMs();
-  const overdue = t.status === "planned" && t.dispatch_at && +new Date(t.dispatch_at) < now;
-  const soon = t.status === "planned" && t.dispatch_at && +new Date(t.dispatch_at) - now < 60 * 60_000 && !overdue;
+  const times = tripTimes(t, world.settings);
+  const overdue = t.status === "planned" && times.main && +new Date(times.main) < now;
+  const soon = t.status === "planned" && times.main && +new Date(times.main) - now < 60 * 60_000 && !overdue;
   const fmt = showDate ? fmtDateTime : fmtTime;
   const dir = directionsHref(from, to);
 
@@ -35,7 +37,10 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
           <span className="ml-2 text-xs text-muted">{LABELS.transferKind[t.kind]}</span>
           {f && (
             <span className="ml-2 text-xs text-muted">
-              · {f.flight_number} {f.live_status ? `(${f.live_status})` : ""}
+              · {f.flight_number}
+              {f.direction === "arrival" && (f.estimated_arr ?? f.scheduled_arr) ? ` lands ${fmtTime(f.estimated_arr ?? f.scheduled_arr)}` : ""}
+              {f.direction === "departure" && (f.estimated_dep ?? f.scheduled_dep) ? ` departs ${fmtTime(f.estimated_dep ?? f.scheduled_dep)}` : ""}
+              {f.live_status ? ` (${f.live_status})` : ""}
             </span>
           )}
           <div className="mt-0.5 flex flex-wrap items-center gap-1 text-sm text-muted">
@@ -54,20 +59,27 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
           <Badge>{LABELS.transferStatus[t.status]}</Badge>
         )}
       </div>
-      <div className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
-        <div>
-          <span className="text-muted">Driver leaves </span>
-          <span className={cx("font-medium tabular-nums", overdue && "text-danger", soon && "text-warn")}>{fmt(t.dispatch_at)}</span>
-          {t.dispatch_at && t.status === "planned" && <span className="ml-1 text-xs text-muted">({relative(t.dispatch_at, now)})</span>}
-        </div>
-        <div>
-          <span className="text-muted">Guest in car </span>
-          <span className="font-medium tabular-nums">{fmt(t.pickup_at)}</span>
-        </div>
-        <div>
-          <span className="text-muted">{t.kind === "pickup" ? "At airport by " : "Reach by "}</span>
-          <span className="font-medium tabular-nums">{fmt(t.reach_by)}</span>
-        </div>
+      <div className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
+        {t.show_pickup && (
+          <div>
+            <span className="text-muted">Pickup </span>
+            <span className={cx("font-medium tabular-nums", !t.show_dispatch && overdue && "text-danger", !t.show_dispatch && soon && "text-warn")}>{fmt(times.pickup)}</span>
+            {!t.show_dispatch && times.pickup && t.status === "planned" && <span className="ml-1 text-xs text-muted">({relative(times.pickup, now)})</span>}
+          </div>
+        )}
+        {t.show_drop && (
+          <div>
+            <span className="text-muted">Drop </span>
+            <span className="font-medium tabular-nums">{times.drop ? fmt(times.drop) : "—"}</span>
+          </div>
+        )}
+        {t.show_dispatch && (
+          <div>
+            <span className="text-muted">Driver leaves </span>
+            <span className={cx("font-medium tabular-nums", overdue && "text-danger", soon && "text-warn")}>{fmt(times.dispatch)}</span>
+            {times.dispatch && t.status === "planned" && <span className="ml-1 text-xs text-muted">({relative(times.dispatch, now)})</span>}
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {v ? (

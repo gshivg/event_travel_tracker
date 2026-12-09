@@ -2,17 +2,20 @@ import type { World } from "@/lib/data";
 import { personName } from "@/lib/data";
 import { fmtDate, fmtTime } from "@/lib/time";
 import { LABELS, type Transfer } from "@/lib/types";
+import { tripTimes } from "@/lib/schedule";
 
 /** Plain, print-friendly list of trips. */
 export function TripTable({ trips, world, show }: { trips: Transfer[]; world: World; show: "driver" | "escort" }) {
   if (!trips.length) return <p className="text-sm text-muted">No trips.</p>;
+  const leaveCol = trips.some((t) => t.show_dispatch);
   return (
     <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border [&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted">
       <thead>
         <tr>
           <th>Date</th>
-          <th>Leave by</th>
-          <th>Guest in car</th>
+          <th>Pickup</th>
+          <th>Drop</th>
+          {leaveCol && <th>Leave by</th>}
           <th>Guest</th>
           <th>Route</th>
           <th>{show === "driver" ? "Escort" : "Car / driver"}</th>
@@ -27,11 +30,13 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
           const e = t.escort_id ? world.byId.profile.get(t.escort_id) : null;
           const from = t.from_place_id ? world.byId.place.get(t.from_place_id) : null;
           const to = t.to_place_id ? world.byId.place.get(t.to_place_id) : null;
+          const tt = tripTimes(t, world.settings);
           return (
             <tr key={t.id}>
-              <td className="whitespace-nowrap">{fmtDate(t.dispatch_at ?? t.pickup_at)}</td>
-              <td className="font-semibold tabular-nums">{fmtTime(t.dispatch_at)}</td>
-              <td className="tabular-nums">{fmtTime(t.pickup_at)}</td>
+              <td className="whitespace-nowrap">{fmtDate(tt.main)}</td>
+              <td className="font-semibold tabular-nums">{t.show_pickup ? fmtTime(tt.pickup) : ""}</td>
+              <td className="tabular-nums">{t.show_drop ? fmtTime(tt.drop) : ""}</td>
+              {leaveCol && <td className="tabular-nums">{t.show_dispatch ? fmtTime(tt.dispatch) : ""}</td>}
               <td>
                 <div className="font-medium">{d?.full_name}</div>
                 {f && (
@@ -76,4 +81,4 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
   );
 }
 
-export const byTime = (a: Transfer, b: Transfer) => +new Date(a.dispatch_at ?? a.pickup_at ?? 0) - +new Date(b.dispatch_at ?? b.pickup_at ?? 0);
+export const byTime = (a: Transfer, b: Transfer) => +new Date(a.pickup_at ?? a.dispatch_at ?? 0) - +new Date(b.pickup_at ?? b.dispatch_at ?? 0);

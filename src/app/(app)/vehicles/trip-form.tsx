@@ -66,7 +66,7 @@ export function GroupTripForm({ action, g, world }: { action: (s: FormState, fd:
       </Field>
 
       <fieldset className="space-y-2">
-        <legend className="text-xs font-medium text-muted">In-charges from the team (they get a notification)</legend>
+        <legend className="text-xs font-medium text-muted">In-charges from the team (each gets a task on the Tasks list)</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {team.map((p) => (
             <label key={p.id} className={box}>

@@ -1,6 +1,7 @@
 import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { fmtDateTime } from "@/lib/time";
+import { tripTimes } from "@/lib/schedule";
 import { PageHeader } from "@/components/ui";
 import { PrintButton } from "@/components/misc";
 
@@ -66,9 +67,15 @@ export default async function MasterSheet() {
                   <td>
                     {trips.map((t) => {
                       const v = t.vehicle_id ? world.byId.vehicle.get(t.vehicle_id) : null;
+                      const tt = tripTimes(t, world.settings);
+                      const times = [
+                        t.show_pickup && `pickup ${fmtDateTime(tt.pickup)}`,
+                        t.show_drop && tt.drop && `drop ${fmtDateTime(tt.drop)}`,
+                        t.show_dispatch && `driver leaves ${fmtDateTime(tt.dispatch)}`,
+                      ].filter(Boolean).join(", ");
                       return (
                         <div key={t.id}>
-                          {t.kind}: leave {fmtDateTime(t.dispatch_at)} · {v ? `${v.reg_number} ${v.driver_name ?? ""} ${v.driver_phone ?? ""}` : "no car"}
+                          {t.kind}: {times} · {v ? `${v.reg_number} ${v.driver_name ?? ""} ${v.driver_phone ?? ""}` : "no car"}
                         </div>
                       );
                     })}

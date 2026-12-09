@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BedDouble, Bus, Car, Plane, PlaneLanding, PlaneTakeoff } from "lucide-react";
 import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
-import { flightTime } from "@/lib/schedule";
+import { flightTime, tripTimes } from "@/lib/schedule";
 import { fmtLongDate, fmtTime, istDayKey, nowMs } from "@/lib/time";
 import { Card, Empty, PageHeader, cx } from "@/components/ui";
 import { AutoRefresh, PrintButton } from "@/components/misc";
@@ -32,7 +32,8 @@ export default async function TimelinePage({ searchParams }: PageProps<"/timelin
     if (t.status === "cancelled") continue;
     const v = t.vehicle_id ? world.byId.vehicle.get(t.vehicle_id) : null;
     const car = v ? `${v.reg_number}${v.driver_name ? ` (${v.driver_name})` : ""}` : "no car yet";
-    if (t.dispatch_at)
+    const tt = tripTimes(t, world.settings);
+    if (t.show_dispatch && t.dispatch_at)
       events.push({
         at: t.dispatch_at,
         icon: Car,
@@ -41,11 +42,20 @@ export default async function TimelinePage({ searchParams }: PageProps<"/timelin
         href: `/transfers/${t.id}`,
         tone: !v ? "danger" : t.status === "planned" && +new Date(t.dispatch_at) < nowMs() ? "danger" : undefined,
       });
-    if (t.pickup_at)
+    if (t.show_drop && tt.drop)
+      events.push({
+        at: tt.drop,
+        icon: Car,
+        title: `Drop: ${name(t.dignitary_id)} reaches ${place(t.to_place_id)}`,
+        detail: car,
+        href: `/transfers/${t.id}`,
+        tone: "muted",
+      });
+    if (t.show_pickup && t.pickup_at)
       events.push({
         at: t.pickup_at,
         icon: Car,
-        title: `${name(t.dignitary_id)} gets into the car`,
+        title: `Pickup: ${name(t.dignitary_id)} gets into the car`,
         detail: `${place(t.from_place_id)} → ${place(t.to_place_id)} · ${car}${t.escort_id ? ` · escort ${personName(world.byId.profile.get(t.escort_id))}` : ""}`,
         href: `/transfers/${t.id}`,
       });
