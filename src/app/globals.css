@@ -94,3 +94,11 @@ textarea {
     margin: 14mm;
   }
 }
+
+/* Map tiles: dim and invert in dark mode so the map isn't a bright block. */
+.dark .campus-map .leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+}
+.campus-map {
+  z-index: 0;
+}

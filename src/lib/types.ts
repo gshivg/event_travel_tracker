@@ -1,5 +1,5 @@
 export type Role = "admin" | "coordinator" | "volunteer";
-export type PlaceKind = "airport" | "station" | "hotel" | "guest_house" | "campus" | "other";
+export type PlaceKind = "airport" | "station" | "hotel" | "guest_house" | "campus" | "hostel" | "venue" | "other";
 export type StayStatus = "planned" | "booked" | "checked_in" | "checked_out" | "cancelled";
 export type FlightDirection = "arrival" | "departure";
 export type TransferKind = "pickup" | "drop" | "local";
@@ -39,6 +39,7 @@ export interface Place {
 
 export interface Settings {
   event_name: string;
+  buggy_incharge_id?: string | null;
   traffic_buffer_pct: number;
   fixed_buffer_min: number;
   airport_reporting_min: number;
@@ -170,6 +171,33 @@ export interface Notification {
   created_at: string;
 }
 
+export type BuggyStatus = "available" | "busy" | "off";
+
+export interface BuggyRoute {
+  id: string;
+  name: string;
+  color: string;
+  stops: string[];
+  geometry: [number, number][] | null;
+  km: number | null;
+  notes: string | null;
+}
+
+export interface Buggy {
+  id: string;
+  name: string;
+  driver_name: string | null;
+  driver_phone: string | null;
+  seats: number | null;
+  status: BuggyStatus;
+  route_id: string | null;
+  notes: string | null;
+  last_lat: number | null;
+  last_lng: number | null;
+  last_accuracy: number | null;
+  last_seen_at: string | null;
+}
+
 export interface ActivityEntry {
   id: number;
   actor_name: string | null;
@@ -189,6 +217,8 @@ export const LABELS = {
     hotel: "Hotel",
     guest_house: "Guest house",
     campus: "Campus",
+    hostel: "Hostel / Bhawan",
+    venue: "Hall / venue",
     other: "Other",
   },
   stayStatus: {
@@ -211,4 +241,5 @@ export const LABELS = {
   taskPriority: { low: "Low", medium: "Medium", high: "High", urgent: "Urgent" },
   taskCategory: { accommodation: "Accommodation", air: "Air", road: "Road", general: "General" },
   direction: { arrival: "Arrival", departure: "Departure" },
+  buggyStatus: { available: "Available", busy: "Carrying people", off: "Off duty" },
 } as const;

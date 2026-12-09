@@ -15,6 +15,7 @@ OpenStreetMap (travel times, place search) · AirLabs (optional live flight stat
 | **Flights** | Flight number, times, terminal, PNR, ticket upload (private). Live status from AirLabs, or update the expected time by hand. |
 | **Road transfers** | Pickup / drop / local trip, vehicle + driver, escort. **Dispatch time is calculated automatically** from the flight time + OpenStreetMap driving time + traffic buffer, and is re-calculated when a flight is delayed. |
 | **Places** | Airports (DED, DEL), stations (Haridwar, Roorkee), campus: add more any time, find them on the map, see travel times to every hub. |
+| **E-buggies** | Campus buggies with driver call/WhatsApp, a buggy in-charge, routes through halls and hostels drawn on a campus map, and **live location** from the driver's phone (a private link, no app needed). |
 | **Tasks** | Assign, due date, priority, status, comments; assignee gets a notification (+ email). |
 | **Roles** | Admin (profs: manage the invite list), Coordinator (edit everything), Volunteer (view; update own tasks and trips). |
 | **Dashboard** | Next-12-hour dispatch board, today's flights, my tasks, unassigned, overdue, critical warnings. Auto-refreshes. |
@@ -149,6 +150,7 @@ Run each new file **once** in Supabase → SQL Editor (they are safe to run twic
 | File | What it adds |
 |---|---|
 | `002_attendee_arrangements.sql` | "We arrange travel / stay" tick-boxes. Existing attendees are ticked if they already have flights/cars (travel) or a room (stay). |
+| `003_buggies.sql` | E-buggies tab: campus buggies, their routes on a map, live location from the drivers' phones. Adds place types *Hostel / Bhawan* and *Hall / venue*. |
 
 A fresh install only needs `schema.sql`, which already includes every migration.
 
@@ -160,6 +162,25 @@ A fresh install only needs `schema.sql`, which already includes every migration.
   (Project Settings → General → Delete project). That removes all guests' personal data.
 
 ---
+
+## E-buggies (campus shuttles)
+
+1. Add every hall, hostel and gate the buggies serve on the **Places** page (type *Hostel / Bhawan* or *Hall / venue*).
+   Paste the location from Google Maps if OpenStreetMap doesn't know the spot.
+2. **E-buggies → + Route**: pick the stops in order. The line on the map follows campus paths where OpenStreetMap has them.
+3. **E-buggies → + Buggy**: name, driver, phone, and route.
+
+**Live tracking (free, no app):** each buggy gets a private link (**Copy tracking link** / **Send link to driver** on WhatsApp).
+The driver opens it on their phone, allows location, and taps **Start**. The page keeps the screen on and sends the position
+every ~10 seconds while moving. The E-buggies map refreshes every 15 s; a buggy not heard from for 3 minutes is shown faded.
+
+- A web page can't send location while the screen is off or another app is open. Ask drivers to keep the page open and the phone on charge.
+- **More reliable option:** the free **Traccar Client** app (Android/iPhone) keeps sending in the background.
+  In the app set *Server URL* to `https://<your-site>/api/track` and *Device identifier* to the code at the end of the buggy's tracking link
+  (the part after `/track/`), then switch the service on.
+- The link only lets someone report that buggy's location and status. It cannot read anything. If a link leaks, open the buggy and
+  press **Make a new link**; the old one stops working immediately.
+- Only the latest position is stored. There is no location history.
 
 ## Keys and secrets
 

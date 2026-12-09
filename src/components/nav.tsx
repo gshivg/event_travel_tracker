@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   AlertTriangle,
+  BusFront,
   BedDouble,
   Car,
   ClipboardList,
@@ -44,6 +45,7 @@ const groups: { title?: string; items: Item[] }[] = [
       { href: "/flights", label: "Flights", icon: Plane },
       { href: "/transfers", label: "Road transfers", icon: Car },
       { href: "/vehicles", label: "Vehicles & drivers", icon: Truck },
+      { href: "/buggies", label: "E-buggies", icon: BusFront },
       { href: "/places", label: "Places", icon: MapPin },
     ],
   },

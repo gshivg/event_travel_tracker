@@ -7,7 +7,7 @@ import { LABELS, type Stay } from "@/lib/types";
 
 export function StayForm({ action, world, s, defaults = {} }: { action: (s: FormState, fd: FormData) => Promise<FormState>; world: World; s?: Stay; defaults?: Partial<Stay> }) {
   const v = { ...defaults, ...s };
-  const lodging = world.places.filter((p) => ["hotel", "guest_house", "campus", "other"].includes(p.kind));
+  const lodging = world.places.filter((p) => ["hotel", "guest_house", "campus", "hostel", "other"].includes(p.kind));
   return (
     <ActionForm action={action} submitLabel={s ? "Save changes" : "Add stay"}>
       <FormGrid>

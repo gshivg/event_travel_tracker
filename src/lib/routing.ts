@@ -80,3 +80,41 @@ export async function geocode(q: string): Promise<GeoResult[]> {
     return [];
   }
 }
+
+// Campus paths: OSRM's car profile avoids roads tagged private (common on campuses),
+// so buggy routes use the bike profile of the free FOSSGIS router instead.
+const CAMPUS_ROUTER = process.env.CAMPUS_ROUTER_URL ?? "https://routing.openstreetmap.de/routed-bike";
+
+/** A line along the paths through the stops, in order: [[lat, lng], …] and its length. */
+export async function campusPath(stops: Place[]): Promise<{ line: [number, number][]; km: number }> {
+  const pts = stops.filter((p) => p.lat != null && p.lng != null);
+  const straight = (): { line: [number, number][]; km: number } => {
+    const line = pts.map((p) => [p.lat!, p.lng!] as [number, number]);
+    let km = 0;
+    for (let i = 1; i < line.length; i++) km += haversineKm(line[i - 1], line[i]);
+    return { line, km: Math.round(km * 100) / 100 };
+  };
+  if (pts.length < 2) return straight();
+  try {
+    const coords = pts.map((p) => `${p.lng},${p.lat}`).join(";");
+    const res = await fetch(`${CAMPUS_ROUTER}/route/v1/driving/${coords}?overview=full&geometries=geojson`, {
+      headers: { "User-Agent": UA },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const r = (await res.json())?.routes?.[0];
+    if (!r) return straight();
+    return {
+      line: (r.geometry.coordinates as [number, number][]).map(([lng, lat]) => [lat, lng]),
+      km: Math.round(r.distance / 10) / 100,
+    };
+  } catch {
+    return straight();
+  }
+}
+
+export function haversineKm(a: [number, number], b: [number, number]) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * rad, dLng = (b[1] - a[1]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}

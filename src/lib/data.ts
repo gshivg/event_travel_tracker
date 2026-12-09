@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { getSupabase } from "./auth";
 import { DEFAULT_SETTINGS } from "./schedule";
-import type { Dignitary, Flight, Place, Profile, Settings, Stay, Task, Transfer, Vehicle } from "./types";
+import type { Buggy, BuggyRoute, Dignitary, Flight, Place, Profile, Settings, Stay, Task, Transfer, Vehicle } from "./types";
 
 export interface World {
   dignitaries: Dignitary[];
@@ -63,3 +63,17 @@ export const loadWorld = cache(async (): Promise<World> => {
 });
 
 export const personName = (p?: Profile | null) => (p ? p.full_name || p.email.split("@")[0] : "Unassigned");
+
+export const loadBuggies = cache(async () => {
+  const supabase = await getSupabase();
+  const [b, r] = await Promise.all([
+    supabase.from("buggies").select("*").order("name"),
+    supabase.from("buggy_routes").select("*").order("name"),
+  ]);
+  return {
+    buggies: (b.data ?? []) as Buggy[],
+    routes: ((r.data ?? []) as BuggyRoute[]).map((x) => ({ ...x, km: x.km == null ? null : Number(x.km) })),
+    /** Set when migration 003 has not been run yet. */
+    missingTables: !!(b.error && /buggies|relation|schema cache/i.test(b.error.message)),
+  };
+});

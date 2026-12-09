@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { anonClient } from "@/lib/supabase/anon";
 
 /**
  * Called once a day by Vercel Cron (vercel.json) so the free Supabase project
@@ -11,7 +10,7 @@ export async function GET(request: NextRequest) {
   if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
-  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+  const supabase = anonClient();
   const { error } = await supabase.from("app_settings").select("id").limit(1);
   return NextResponse.json({ ok: !error, at: new Date().toISOString() });
 }

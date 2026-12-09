@@ -21,7 +21,7 @@ export function TransferForm({
   const flightsByGuest = world.dignitaries
     .map((d) => ({ d, flights: world.flights.filter((f) => f.dignitary_id === d.id) }))
     .filter((x) => x.flights.length);
-  const placeOptions = (["airport", "station", "hotel", "guest_house", "campus", "other"] as const).map((k) => ({
+  const placeOptions = (["airport", "station", "hotel", "guest_house", "campus", "hostel", "venue", "other"] as const).map((k) => ({
     k,
     places: world.places.filter((p) => p.kind === k),
   }));
