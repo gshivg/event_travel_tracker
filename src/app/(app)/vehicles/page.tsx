@@ -5,6 +5,7 @@ import { loadWorld } from "@/lib/data";
 import { fmtDateTime, nowMs } from "@/lib/time";
 import { Badge, Card, Empty, LinkButton, PageHeader, Table } from "@/components/ui";
 import { Contact } from "@/components/contact";
+import { GroupTrips } from "./group-trips";
 
 export default async function VehiclesPage() {
   const me = await requireMember();
@@ -12,15 +13,20 @@ export default async function VehiclesPage() {
   const manager = isManager(me);
   const now = nowMs();
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
         title="Vehicles & drivers"
         sub={`${world.vehicles.filter((v) => v.active).length} available`}
         actions={
           manager && (
+            <>
+            <LinkButton href="/vehicles/trips/new">
+              <Plus size={15} /> In-charge / group trip
+            </LinkButton>
             <LinkButton href="/vehicles/new" variant="primary">
               <Plus size={15} /> Add vehicle
             </LinkButton>
+            </>
           )
         }
       />
@@ -82,6 +88,7 @@ export default async function VehiclesPage() {
           </Table>
         )}
       </Card>
-    </>
+      <GroupTrips world={world} manager={manager} />
+    </div>
   );
 }

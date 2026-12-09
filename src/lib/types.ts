@@ -171,6 +171,43 @@ export interface Notification {
   created_at: string;
 }
 
+export interface Reminder {
+  id: string;
+  title: string;
+  notes: string | null;
+  remind_at: string;
+  created_by: string;
+  people: string[];
+  done_at: string | null;
+  done_by: string | null;
+  created_at: string;
+}
+
+export type GroupTripStatus = "planned" | "confirmed" | "done" | "cancelled";
+
+export interface NamePhone {
+  name: string;
+  phone: string | null;
+}
+
+/** A bus run for a group (e.g. students to the banquet) and the people in charge of it. */
+export interface GroupTrip {
+  id: string;
+  title: string;
+  status: GroupTripStatus;
+  starts_at: string | null;
+  return_at: string | null;
+  from_place_id: string | null;
+  to_place_id: string | null;
+  buses_needed: number | null;
+  seats_each: number | null;
+  passengers: string | null;
+  vehicle_ids: string[];
+  incharge_ids: string[];
+  other_incharges: NamePhone[];
+  notes: string | null;
+}
+
 export type BuggyStatus = "available" | "busy" | "off";
 
 export interface BuggyRoute {
@@ -241,5 +278,6 @@ export const LABELS = {
   taskPriority: { low: "Low", medium: "Medium", high: "High", urgent: "Urgent" },
   taskCategory: { accommodation: "Accommodation", air: "Air", road: "Road", general: "General" },
   direction: { arrival: "Arrival", departure: "Departure" },
+  groupTripStatus: { planned: "Planned", confirmed: "Confirmed", done: "Done", cancelled: "Cancelled" },
   buggyStatus: { available: "Available", busy: "Carrying people", off: "Off duty" },
 } as const;

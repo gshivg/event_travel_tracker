@@ -6,6 +6,7 @@ import { findWarnings } from "../src/lib/clashes";
 import { pickDate } from "../src/lib/excel";
 import type { Flight, Transfer } from "../src/lib/types";
 import type { World } from "../src/lib/data";
+import type { GroupTrip } from "../src/lib/types";
 
 const flight = (p: Partial<Flight>): Flight => ({
   id: "f1", dignitary_id: "d1", direction: "arrival", flight_number: "6E 1", airline: null, origin: null, destination: null,
@@ -86,9 +87,9 @@ describe("clash detection", () => {
     pickup_at: null, dispatch_at: null, reach_by: null, travel_min: 30, distance_km: 10, auto_schedule: true,
     vehicle_id: "v1", escort_id: null, status: "planned", notes: null, ...p,
   });
-  const world = (transfers: Transfer[]): World => ({
+  const world = (transfers: Transfer[], groupTrips: GroupTrip[] = []): World => ({
     dignitaries: [], stays: [], flights: [], transfers, vehicles: [{ id: "v1", reg_number: "UK08", vehicle_type: null, capacity: null, driver_name: "R", driver_phone: "1", vendor: null, notes: null, active: true }],
-    places: [], profiles: [], tasks: [], settings: S,
+    places: [], profiles: [], tasks: [], groupTrips, groupTripsReady: true, settings: S,
     byId: { dignitary: new Map(), place: new Map(), vehicle: new Map([["v1", { id: "v1", reg_number: "UK08" } as never]]), profile: new Map(), flight: new Map() },
   });
   const future = Date.parse("2026-12-20T00:00:00Z");
@@ -106,6 +107,22 @@ describe("clash detection", () => {
     ]);
     expect(findWarnings(w, future).some((x) => x.title.includes("double-booked"))).toBe(false);
   });
+  const trip = (p: Partial<GroupTrip>): GroupTrip => ({
+    id: "g1", title: "Banquet buses", status: "planned", starts_at: "2026-12-19T12:30:00Z", return_at: null, from_place_id: null, to_place_id: null,
+    buses_needed: 3, seats_each: 52, passengers: null, vehicle_ids: [], incharge_ids: [], other_incharges: [], notes: null, ...p,
+  });
+  test("group trip: no in-charge, buses missing", () => {
+    const titles = findWarnings(world([], [trip({ vehicle_ids: ["v1"] })]), future - 86400_000 * 2).map((x) => x.title);
+    expect(titles).toContain("No in-charge: Banquet buses");
+    expect(titles).toContain("1 of 3 buses added: Banquet buses");
+  });
+  test("group trip using a car that is on another trip at that time → double-booked", () => {
+    const w = world(
+      [tr({ dispatch_at: "2026-12-19T13:00:00Z", pickup_at: "2026-12-19T13:20:00Z", reach_by: "2026-12-19T14:00:00Z" })],
+      [trip({ vehicle_ids: ["v1"], incharge_ids: ["u1"] })],
+    );
+    expect(findWarnings(w, future - 86400_000 * 2).some((x) => x.level === "critical" && x.detail.startsWith("Banquet buses overlaps"))).toBe(true);
+  });
   test("dispatch time passed while still planned → overdue", () => {
     const w = world([tr({ dispatch_at: "2026-12-20T04:00:00Z", pickup_at: "2026-12-20T04:20:00Z" })]);
     expect(findWarnings(w, Date.parse("2026-12-20T04:10:00Z")).some((x) => x.title.startsWith("Dispatch overdue"))).toBe(true);
@@ -116,7 +133,7 @@ describe("team-arranged vs self-arranged attendees", () => {
   const person = (id: string, manage_travel: boolean, manage_stay: boolean) =>
     ({ id, full_name: id, designation: null, organization: null, category: null, diet: null, accessibility: null, protocol_notes: null, notes: null, liaison_id: null, manage_travel, manage_stay, created_at: "" });
   const w = (people: ReturnType<typeof person>[], flights: Flight[]): World => ({
-    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], settings: S,
+    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], groupTrips: [], groupTripsReady: true, settings: S,
     byId: { dignitary: new Map(people.map((p) => [p.id, p])), place: new Map(), vehicle: new Map(), profile: new Map(), flight: new Map(flights.map((f) => [f.id, f])) },
   });
   const now = Date.parse("2026-12-10T00:00:00Z");
@@ -162,5 +179,17 @@ describe("coordinates pasted from Google Maps", () => {
     expect(parseCoords("123, 456")).toBeNull();
     expect(looksLikeIndia(parseCoords("77.896612, 29.864912")!)).toBe(false);
     expect(looksLikeIndia(iitr)).toBe(true);
+  });
+});
+
+import { parseNamePhoneLines } from "../src/lib/phone";
+
+describe("in-charges typed as 'Name, phone' lines", () => {
+  test("various separators", () => {
+    expect(parseNamePhoneLines("Asha Rao, 98765 43210\nDev Patel - +91 98765 43210\nRavi\n\n")).toEqual([
+      { name: "Asha Rao", phone: "98765 43210" },
+      { name: "Dev Patel", phone: "+91 98765 43210" },
+      { name: "Ravi", phone: null },
+    ]);
   });
 });

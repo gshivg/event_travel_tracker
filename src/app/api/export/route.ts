@@ -85,6 +85,17 @@ export async function GET(request: NextRequest) {
     );
     addSheet(
       wb,
+      "Group trips",
+      ["What", "Status", "Leaves", "Return", "From", "To", "Buses needed", "Seats each", "Buses (number · driver · phone)", "In-charges", "Who travels", "Notes"],
+      world.groupTrips.map((t) => [
+        t.title, LABELS.groupTripStatus[t.status], when(t.starts_at), when(t.return_at), pl(t.from_place_id), pl(t.to_place_id), t.buses_needed, t.seats_each,
+        t.vehicle_ids.map((id) => world.byId.vehicle.get(id)).filter(Boolean).map((v) => [v!.reg_number, v!.driver_name, v!.driver_phone].filter(Boolean).join(" · ")).join("; "),
+        [...t.incharge_ids.map((id) => world.byId.profile.get(id)).filter(Boolean).map((p) => `${personName(p)}${p!.phone ? ` ${p!.phone}` : ""}`), ...t.other_incharges.map((p) => `${p.name}${p.phone ? ` ${p.phone}` : ""}`)].join("; "),
+        t.passengers, t.notes,
+      ]),
+    );
+    addSheet(
+      wb,
       "Tasks",
       ["Title", "Area", "Status", "Priority", "Assignee", "Due", "Guest", "Details"],
       world.tasks.map((t) => [t.title, LABELS.taskCategory[t.category], LABELS.taskStatus[t.status], LABELS.taskPriority[t.priority], t.assignee_id ? personName(world.byId.profile.get(t.assignee_id)) : "", when(t.due_at), t.dignitary_id ? g(t.dignitary_id) : "", t.description]),

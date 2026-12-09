@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BedDouble, Car, Plane, PlaneLanding, PlaneTakeoff } from "lucide-react";
+import { BedDouble, Bus, Car, Plane, PlaneLanding, PlaneTakeoff } from "lucide-react";
 import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { flightTime } from "@/lib/schedule";
@@ -55,6 +55,16 @@ export default async function TimelinePage({ searchParams }: PageProps<"/timelin
     const where = `${place(s.place_id)}${s.room_number ? `, room ${s.room_number}` : ""}`;
     if (s.check_in) events.push({ at: s.check_in, icon: BedDouble, title: `${name(s.dignitary_id)} checks in`, detail: where, href: `/stays/${s.id}`, tone: "muted" });
     if (s.check_out) events.push({ at: s.check_out, icon: BedDouble, title: `${name(s.dignitary_id)} checks out`, detail: where, href: `/stays/${s.id}`, tone: "muted" });
+  }
+  for (const g of world.groupTrips) {
+    if (g.status === "cancelled") continue;
+    const route = `${place(g.from_place_id)} → ${place(g.to_place_id)}`;
+    const leads = [...g.incharge_ids.map((id) => personName(world.byId.profile.get(id))), ...g.other_incharges.map((p) => p.name)];
+    const buses = g.buses_needed ? `${g.vehicle_ids.length}/${g.buses_needed} buses` : `${g.vehicle_ids.length} buses`;
+    const detail = `${route} · ${buses}${leads.length ? ` · in-charge ${leads.join(", ")}` : " · no in-charge"}`;
+    const href = `/vehicles#trip-${g.id}`;
+    if (g.starts_at) events.push({ at: g.starts_at, icon: Bus, title: `${g.title}: buses leave`, detail, href, tone: leads.length ? undefined : "warn" });
+    if (g.return_at) events.push({ at: g.return_at, icon: Bus, title: `${g.title}: return`, detail: `${place(g.to_place_id)} → ${place(g.from_place_id)}`, href, tone: "muted" });
   }
   events.sort((a, b) => +new Date(a.at) - +new Date(b.at));
 

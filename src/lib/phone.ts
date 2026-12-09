@@ -36,3 +36,21 @@ export function directionsHref(
   if (!from || !to || from.lat == null || to.lat == null) return null;
   return `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lng}&destination=${to.lat},${to.lng}&travelmode=driving`;
 }
+
+/**
+ * "Asha Rao, 98765 43210" / "Dev P - +91 98765 43210" / "Ravi" (one per line) → [{ name, phone }].
+ * The phone is the trailing run of digits (8+), the name is everything before it.
+ */
+export function parseNamePhoneLines(text: string): { name: string; phone: string | null }[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = l.match(/^(.*?)[\s,;:\-–—]*(\+?\d[\d\s-]{6,}\d)$/);
+      if (m && m[2].replace(/\D/g, "").length >= 8) return { name: m[1].trim() || "In-charge", phone: m[2].replace(/\s+/g, " ").trim() };
+      return { name: l, phone: null };
+    });
+}
+
+export const namePhoneLines = (list: { name: string; phone: string | null }[]) => list.map((p) => (p.phone ? `${p.name}, ${p.phone}` : p.name)).join("\n");

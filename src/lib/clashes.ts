@@ -127,6 +127,45 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
     }
   }
 
+  // 9. Group trips (buses): in-charges, missing buses, a bus booked for two things at once
+  const tripWindow = (g: World["groupTrips"][number]): [number, number] | null =>
+    g.starts_at ? [+new Date(g.starts_at) - 30 * 60_000, (g.return_at ? +new Date(g.return_at) : +new Date(g.starts_at) + 3 * 3600_000) + 60 * 60_000] : null;
+  const activeTrips = w.groupTrips.filter((g) => g.status !== "cancelled" && g.status !== "done");
+  for (const g of activeTrips) {
+    if (g.starts_at && +new Date(g.starts_at) < now - 12 * 3600_000) continue;
+    const label = `${g.title}${g.starts_at ? ` · ${fmtDateTime(g.starts_at)}` : ""}`;
+    const href = `/vehicles/trips/${g.id}`;
+    if (!g.incharge_ids.length && !g.other_incharges.length) out.push({ level: "warning", title: `No in-charge: ${g.title}`, detail: label, href });
+    const have = g.vehicle_ids.filter((id) => w.byId.vehicle.has(id)).length;
+    if (g.buses_needed && have < g.buses_needed)
+      out.push({ level: "info", title: `${have} of ${g.buses_needed} buses added: ${g.title}`, detail: "Add the bus numbers and drivers when they are confirmed", href });
+    const win = tripWindow(g);
+    if (!win) continue;
+    for (const t of windows) {
+      if (t.t.vehicle_id && g.vehicle_ids.includes(t.t.vehicle_id) && overlap(win, t.win))
+        out.push({
+          level: "critical",
+          title: `Vehicle ${w.byId.vehicle.get(t.t.vehicle_id)?.reg_number ?? ""} double-booked`,
+          detail: `${g.title} overlaps the trip for ${name(t.t.dignitary_id)} (${fmtDateTime(t.t.dispatch_at ?? t.t.pickup_at)})`,
+          href,
+        });
+    }
+  }
+  for (let i = 0; i < activeTrips.length; i++) {
+    for (let j = i + 1; j < activeTrips.length; j++) {
+      const a = activeTrips[i], b = activeTrips[j];
+      const wa = tripWindow(a), wb = tripWindow(b);
+      const shared = a.vehicle_ids.filter((v) => b.vehicle_ids.includes(v));
+      if (wa && wb && shared.length && overlap(wa, wb))
+        out.push({
+          level: "critical",
+          title: `Vehicle ${w.byId.vehicle.get(shared[0])?.reg_number ?? ""} double-booked`,
+          detail: `${a.title} overlaps ${b.title}`,
+          href: `/vehicles/trips/${b.id}`,
+        });
+    }
+  }
+
   const order = { critical: 0, warning: 1, info: 2 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
 }

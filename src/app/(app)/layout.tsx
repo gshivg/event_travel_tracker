@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Bell, LogOut } from "lucide-react";
 import { getSupabase, requireMember } from "@/lib/auth";
-import { loadWorld, personName } from "@/lib/data";
+import { loadMyReminders, loadWorld, personName } from "@/lib/data";
+import { ReminderAlerts } from "@/components/reminder-alerts";
+import { nowMs } from "@/lib/time";
 import { findWarnings } from "@/lib/clashes";
 import { MobileNav, Sidebar } from "@/components/nav";
 import { ThemeToggle } from "@/components/misc";
@@ -10,13 +12,17 @@ import { LABELS } from "@/lib/types";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const me = await requireMember();
   const supabase = await getSupabase();
-  const [world, unread] = await Promise.all([
+  const [world, unread, { reminders }] = await Promise.all([
     loadWorld(),
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", me.id).is("read_at", null),
+    loadMyReminders(true),
   ]);
+  const now = nowMs();
+  const dueReminders = reminders.filter((r) => +new Date(r.remind_at) <= now).length;
+  const names = Object.fromEntries(world.profiles.map((p) => [p.id, personName(p)]));
   const critical = findWarnings(world).filter((w) => w.level === "critical").length;
   const myOpen = world.tasks.filter((t) => t.assignee_id === me.id && t.status !== "done").length;
-  const badge = { "/warnings": critical, "/tasks": myOpen };
+  const badge = { "/warnings": critical, "/tasks": myOpen, "/reminders": dueReminders };
   const count = unread.count ?? 0;
 
   return (
@@ -50,7 +56,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <div className="flex">
-        <Sidebar role={me.role} badge={badge} />
+        <Sidebar role={me.role} badge={badge} top={<ReminderAlerts initial={reminders} names={names} meId={me.id} variant="sidebar" />} />
         <main className="mx-auto w-full max-w-6xl min-w-0 px-4 pt-6 pb-28 sm:px-6 lg:pb-12">
           {(!me.full_name || !me.phone) && (
             <Link href="/profile" className="no-print mb-5 block rounded-md border border-border bg-surface px-3 py-2 text-sm hover:bg-subtle">
@@ -59,6 +65,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               {!me.phone ? "phone number" : ""} so the team and drivers can reach you →
             </Link>
           )}
+          <ReminderAlerts initial={reminders} names={names} meId={me.id} variant="banner" />
           {children}
         </main>
       </div>

@@ -16,6 +16,8 @@ OpenStreetMap (travel times, place search) · AirLabs (optional live flight stat
 | **Road transfers** | Pickup / drop / local trip, vehicle + driver, escort. **Dispatch time is calculated automatically** from the flight time + OpenStreetMap driving time + traffic buffer, and is re-calculated when a flight is delayed. |
 | **Places** | Airports (DED, DEL), stations (Haridwar, Roorkee), campus: add more any time, find them on the map, see travel times to every hub. |
 | **E-buggies** | Campus buggies with driver call/WhatsApp, a buggy in-charge, routes through halls and hostels drawn on a campus map, and **live location** from the driver's phone (a private link, no app needed). |
+| **In-charges (group trips)** | On the Vehicles page: bus runs for groups (e.g. students to the banquet): date, from → to, buses × seats, the actual buses once known, and several in-charges (team members get notified; outsiders by name + phone). Shows on the timeline and duty sheets; warns if a bus is double-booked. |
+| **Reminders** | Anyone can add one and tag teammates. Tagged people are notified at once; when it's due it shows as an alert at the top of the sidebar (banner on phones) for everyone involved until someone ticks it off. Optional pop-up on the device while the site is open. Only the creator and tagged people see it. |
 | **Tasks** | Assign, due date, priority, status, comments; assignee gets a notification (+ email). |
 | **Roles** | Admin (profs: manage the invite list), Coordinator (edit everything), Volunteer (view; update own tasks and trips). |
 | **Dashboard** | Next-12-hour dispatch board, today's flights, my tasks, unassigned, overdue, critical warnings. Auto-refreshes. |
@@ -151,6 +153,7 @@ Run each new file **once** in Supabase → SQL Editor (they are safe to run twic
 |---|---|
 | `002_attendee_arrangements.sql` | "We arrange travel / stay" tick-boxes. Existing attendees are ticked if they already have flights/cars (travel) or a room (stay). |
 | `003_buggies.sql` | E-buggies tab: campus buggies, their routes on a map, live location from the drivers' phones. Adds place types *Hostel / Bhawan* and *Hall / venue*. |
+| `004_group_trips_reminders.sql` | **In-charges** on the Vehicles page (group bus trips, e.g. banquet / Ganga Aarti, with who is responsible) and **Reminders** with tagging and sidebar alerts. |
 
 A fresh install only needs `schema.sql`, which already includes every migration.
 

@@ -4,6 +4,7 @@ import { loadWorld } from "@/lib/data";
 import { Card, PageHeader } from "@/components/ui";
 import { PrintButton } from "@/components/misc";
 import { byTime, TripTable } from "../../trip-table";
+import { GroupTripList } from "../../group-trip-list";
 
 export default async function VehicleDuty({ params }: PageProps<"/duty/vehicle/[id]">) {
   const { id } = await params;
@@ -22,6 +23,9 @@ export default async function VehicleDuty({ params }: PageProps<"/duty/vehicle/[
       <Card className="print-plain p-4">
         <TripTable trips={trips} world={world} show="driver" />
       </Card>
+      <div className="mt-6">
+        <GroupTripList title="Group trips" trips={world.groupTrips.filter((g) => g.vehicle_ids.includes(id) && g.status !== "cancelled")} world={world} />
+      </div>
       <p className="mt-4 text-xs text-muted">All times IST. Please leave at the &quot;Leave by&quot; time and call the escort if anything changes.</p>
     </>
   );

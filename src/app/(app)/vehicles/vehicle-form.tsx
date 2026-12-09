@@ -12,7 +12,7 @@ export function VehicleForm({ action, v }: { action: (s: FormState, fd: FormData
         <Field label="Type">
           <Input name="vehicle_type" list="vtypes" defaultValue={v?.vehicle_type ?? ""} placeholder="Innova Crysta" />
           <datalist id="vtypes">
-            {["Innova Crysta", "Ertiga", "Dzire", "Tempo Traveller", "Bus", "Fortuner"].map((x) => (
+            {["Innova Crysta", "Ertiga", "Dzire", "Tempo Traveller", "Bus", "Institute bus", "Fortuner"].map((x) => (
               <option key={x} value={x} />
             ))}
           </datalist>

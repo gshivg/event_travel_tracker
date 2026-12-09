@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getSupabase, requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { fmtDateTime } from "@/lib/time";
+import { GroupTripList } from "../../group-trip-list";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
 import { PrintButton } from "@/components/misc";
 import { byTime, TripTable } from "../../trip-table";
@@ -25,6 +26,7 @@ export default async function VolunteerDuty({ params }: PageProps<"/duty/volunte
   return (
     <div className="space-y-6">
       <PageHeader title={`Duty sheet · ${personName(p)}`} sub={`${p.phone ?? ""} · ${LABELS.role[p.role]} · ${world.settings.event_name}`} actions={<PrintButton />} />
+      <GroupTripList title="Group trips you are in charge of" trips={world.groupTrips.filter((g) => g.incharge_ids.includes(id) && g.status !== "cancelled")} world={world} />
       <Card className="print-plain">
         <CardHeader title="Trips to escort" />
         <div className="p-4">

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
+  AlarmClock,
   AlertTriangle,
   BusFront,
   BedDouble,
@@ -35,6 +36,7 @@ const groups: { title?: string; items: Item[] }[] = [
       { href: "/timeline", label: "Timeline", icon: CalendarClock },
       { href: "/warnings", label: "Warnings", icon: AlertTriangle },
       { href: "/tasks", label: "Tasks", icon: ListChecks },
+      { href: "/reminders", label: "Reminders", icon: AlarmClock },
     ],
   },
   {
@@ -102,9 +104,10 @@ function NavList({ role, onNavigate, badge }: { role: Role; onNavigate?: () => v
   );
 }
 
-export function Sidebar({ role, badge }: { role: Role; badge: Record<string, number> }) {
+export function Sidebar({ role, badge, top }: { role: Role; badge: Record<string, number>; top?: ReactNode }) {
   return (
     <aside className="no-print sticky top-14 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 overflow-y-auto border-r border-border px-3 py-5 lg:block">
+      {top}
       <NavList role={role} badge={badge} />
     </aside>
   );
