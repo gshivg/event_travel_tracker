@@ -149,3 +149,35 @@ export function ActionButton({
     </span>
   );
 }
+
+/** A checkbox that saves as soon as it is ticked/unticked. */
+export function QuickCheckbox({
+  action,
+  checked,
+  label,
+  disabled,
+}: {
+  action: (value: boolean) => Promise<void>;
+  checked: boolean;
+  label: string;
+  disabled?: boolean;
+}) {
+  const [pending, start] = useTransition();
+  const [value, setValue] = useState(checked);
+  return (
+    <label className={cx("inline-flex cursor-pointer items-center gap-1.5 text-sm", (pending || disabled) && "opacity-60")}>
+      <input
+        type="checkbox"
+        checked={value}
+        disabled={pending || disabled}
+        onChange={(e) => {
+          const next = e.target.checked;
+          setValue(next);
+          start(() => action(next));
+        }}
+        className="h-4 w-4"
+      />
+      <span>{label}</span>
+    </label>
+  );
+}

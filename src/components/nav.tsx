@@ -39,7 +39,7 @@ const groups: { title?: string; items: Item[] }[] = [
   {
     title: "Logistics",
     items: [
-      { href: "/dignitaries", label: "Dignitaries", icon: UserRound },
+      { href: "/attendees", label: "Attendees", icon: UserRound },
       { href: "/stays", label: "Accommodation", icon: BedDouble },
       { href: "/flights", label: "Flights", icon: Plane },
       { href: "/transfers", label: "Road transfers", icon: Car },

@@ -11,7 +11,7 @@ export function StayForm({ action, world, s, defaults = {} }: { action: (s: Form
   return (
     <ActionForm action={action} submitLabel={s ? "Save changes" : "Add stay"}>
       <FormGrid>
-        <Field label="Dignitary">
+        <Field label="Attendee">
           <Select name="dignitary_id" defaultValue={v.dignitary_id ?? ""} required>
             <option value="">Choose…</option>
             {world.dignitaries.map((d) => (

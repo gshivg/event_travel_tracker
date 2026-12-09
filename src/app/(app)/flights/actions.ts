@@ -135,5 +135,5 @@ export async function deleteFlight(id: string) {
   if (data?.ticket_path) await supabase.storage.from("tickets").remove([data.ticket_path]);
   await supabase.from("flights").delete().eq("id", id);
   revalidatePath("/", "layout");
-  redirect(data?.dignitary_id ? `/dignitaries/${data.dignitary_id}` : "/flights");
+  redirect(data?.dignitary_id ? `/attendees/${data.dignitary_id}` : "/flights");
 }

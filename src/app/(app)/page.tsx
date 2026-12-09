@@ -40,7 +40,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
       {error === "forbidden" && <p className="mb-4 rounded-md bg-amber-500/10 px-3 py-2 text-sm text-warn">That page is for coordinators/admins only.</p>}
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Stat label="Dignitaries" value={world.dignitaries.length} href="/dignitaries" />
+        <Stat label="Attendees (team arranges)" value={`${world.dignitaries.filter((d) => d.manage_travel || d.manage_stay).length} / ${world.dignitaries.length}`} href="/attendees?scope=team" />
         <Stat label="Arriving today" value={arrivalsToday.length} href="/flights" />
         <Stat label="Departing today" value={departuresToday.length} href="/flights" />
         <Stat label="Overdue tasks" value={overdue.length} href="/tasks?view=overdue" tone={overdue.length ? "amber" : undefined} />

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSupabase, requireManager } from "@/lib/auth";
-import { friendly, str } from "@/lib/form";
+import { bool, friendly, str } from "@/lib/form";
 import type { FormState } from "@/components/forms";
 
 export async function saveDignitary(id: string | null, _: FormState, fd: FormData): Promise<FormState> {
@@ -19,6 +19,8 @@ export async function saveDignitary(id: string | null, _: FormState, fd: FormDat
     protocol_notes: str(fd, "protocol_notes"),
     notes: str(fd, "notes"),
     liaison_id: str(fd, "liaison_id"),
+    manage_travel: bool(fd, "manage_travel"),
+    manage_stay: bool(fd, "manage_stay"),
   };
   if (!row.full_name) return { error: "Name is required." };
   const res = id
@@ -35,7 +37,15 @@ export async function saveDignitary(id: string | null, _: FormState, fd: FormDat
   const c = await supabase.from("dignitary_contacts").upsert(contact);
   if (c.error) return { error: friendly(c.error) };
   revalidatePath("/", "layout");
-  redirect(`/dignitaries/${res.data.id}`);
+  redirect(`/attendees/${res.data.id}`);
+}
+
+/** Tick/untick "we arrange travel/stay" straight from the list. */
+export async function setManaged(id: string, field: "manage_travel" | "manage_stay", value: boolean) {
+  await requireManager();
+  const supabase = await getSupabase();
+  await supabase.from("dignitaries").update({ [field]: value }).eq("id", id);
+  revalidatePath("/", "layout");
 }
 
 export async function deleteDignitary(id: string) {
@@ -43,5 +53,5 @@ export async function deleteDignitary(id: string) {
   const supabase = await getSupabase();
   await supabase.from("dignitaries").delete().eq("id", id);
   revalidatePath("/", "layout");
-  redirect("/dignitaries");
+  redirect("/attendees");
 }

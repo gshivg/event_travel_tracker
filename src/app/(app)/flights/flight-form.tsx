@@ -11,7 +11,7 @@ export function FlightForm({ action, world, f, defaults = {} }: { action: (s: Fo
     <ActionForm action={action} submitLabel={f ? "Save changes" : "Add flight"}>
       <Section title="Flight">
         <FormGrid>
-          <Field label="Dignitary">
+          <Field label="Attendee">
             <Select name="dignitary_id" defaultValue={v.dignitary_id ?? ""} required>
               <option value="">Choose…</option>
               {world.dignitaries.map((d) => (

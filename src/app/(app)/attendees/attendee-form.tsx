@@ -3,7 +3,7 @@ import { Field, FormGrid, Input, Section, Select, Textarea } from "@/components/
 import { personName } from "@/lib/data";
 import type { Dignitary, DignitaryContact, Profile } from "@/lib/types";
 
-export const CATEGORIES = ["Chief Guest", "Guest of Honour", "Keynote Speaker", "Speaker", "Panelist", "IEEE Official", "Guest"];
+export const CATEGORIES = ["Chief Guest", "Guest of Honour", "Keynote Speaker", "Speaker", "Session Chair", "Panelist", "IEEE Official", "Faculty", "Industry", "Student", "Guest"];
 
 export function DignitaryForm({
   action,
@@ -17,14 +17,32 @@ export function DignitaryForm({
   profiles: Profile[];
 }) {
   return (
-    <ActionForm action={action} submitLabel={d ? "Save changes" : "Add dignitary"}>
+    <ActionForm action={action} submitLabel={d ? "Save changes" : "Add attendee"}>
+      <Section title="What does the travel team arrange?">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex items-start gap-2.5 rounded-md border border-border p-3 text-sm">
+            <input type="checkbox" name="manage_travel" defaultChecked={d?.manage_travel ?? false} className="mt-0.5" />
+            <span>
+              <span className="font-medium">We arrange their travel</span>
+              <span className="block text-xs text-muted">Flights and cars. Untick if they travel on their own.</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2.5 rounded-md border border-border p-3 text-sm">
+            <input type="checkbox" name="manage_stay" defaultChecked={d?.manage_stay ?? false} className="mt-0.5" />
+            <span>
+              <span className="font-medium">We arrange their stay</span>
+              <span className="block text-xs text-muted">Room booking. Untick if they book their own.</span>
+            </span>
+          </label>
+        </div>
+      </Section>
       <Section title="Profile">
         <FormGrid>
           <Field label="Full name">
             <Input name="full_name" required defaultValue={d?.full_name} placeholder="Prof. A. Sharma" />
           </Field>
-          <Field label="Category">
-            <Input name="category" list="categories" defaultValue={d?.category ?? ""} placeholder="Keynote Speaker" />
+          <Field label="Type" hint="Pick from the list or type your own.">
+            <Input name="category" list="categories" defaultValue={d?.category ?? ""} placeholder="Student, Speaker, Chief Guest…" />
             <datalist id="categories">
               {CATEGORIES.map((c) => (
                 <option key={c} value={c} />

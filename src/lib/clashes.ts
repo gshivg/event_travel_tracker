@@ -67,8 +67,9 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
     }
   }
 
-  // 3. Flights without a car
+  // 3. Flights without a car (only for people whose travel the team arranges)
   for (const f of w.flights) {
+    if (!w.byId.dignitary.get(f.dignitary_id)?.manage_travel) continue;
     const kind = f.direction === "arrival" ? "pickup" : "drop";
     const has = w.transfers.some((t) => t.status !== "cancelled" && (t.flight_id === f.id || (t.dignitary_id === f.dignitary_id && t.kind === kind && !t.flight_id)));
     const when = f.direction === "arrival" ? f.scheduled_arr : f.scheduled_dep;
@@ -111,11 +112,12 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
     }
   }
 
-  // 7. Arriving guest with no accommodation
+  // 7. Team arranges their stay / travel, but nothing is entered yet
   for (const d of w.dignitaries) {
-    const arrives = w.flights.some((f) => f.dignitary_id === d.id && f.direction === "arrival");
-    const stay = w.stays.some((s) => s.dignitary_id === d.id && s.status !== "cancelled");
-    if (arrives && !stay) out.push({ level: "warning", title: `No accommodation for ${d.full_name}`, detail: "Has an arrival flight but no stay", href: `/stays/new?dignitary=${d.id}` });
+    if (d.manage_stay && !w.stays.some((s) => s.dignitary_id === d.id && s.status !== "cancelled"))
+      out.push({ level: "warning", title: `No room yet for ${d.full_name}`, detail: "The team arranges their stay, but no accommodation is entered", href: `/stays/new?dignitary=${d.id}` });
+    if (d.manage_travel && !w.flights.some((f) => f.dignitary_id === d.id) && !w.transfers.some((t) => t.dignitary_id === d.id && t.status !== "cancelled"))
+      out.push({ level: "info", title: `No travel details for ${d.full_name}`, detail: "The team arranges their travel, but no flight or car is entered", href: `/attendees/${d.id}` });
   }
 
   // 8. Overdue tasks

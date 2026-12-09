@@ -50,7 +50,7 @@ export function TaskForm({ action, world, t, defaults = {} }: { action: (s: Form
         <Field label="Status">
           {sel("status", LABELS.taskStatus, v.status ?? "todo")}
         </Field>
-        <Field label="Related dignitary">
+        <Field label="Related attendee">
           <Select name="dignitary_id" defaultValue={v.dignitary_id ?? ""}>
             <option value="">None</option>
             {world.dignitaries.map((d) => (

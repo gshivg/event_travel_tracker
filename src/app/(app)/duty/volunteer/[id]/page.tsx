@@ -33,7 +33,7 @@ export default async function VolunteerDuty({ params }: PageProps<"/duty/volunte
       </Card>
       {guests.length > 0 && (
         <Card className="print-plain">
-          <CardHeader title="Guests you are liaison for" />
+          <CardHeader title="Attendees you are liaison for" />
           <ul className="divide-y divide-border">
             {guests.map((g) => {
               const stay = world.stays.find((s) => s.dignitary_id === g.id && s.status !== "cancelled");

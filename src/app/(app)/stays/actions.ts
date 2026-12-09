@@ -27,7 +27,7 @@ export async function saveStay(id: string | null, _: FormState, fd: FormData): P
     : await supabase.from("stays").insert(row).select("id").single();
   if (res.error) return { error: friendly(res.error) };
   revalidatePath("/", "layout");
-  redirect(`/dignitaries/${row.dignitary_id}`);
+  redirect(`/attendees/${row.dignitary_id}`);
 }
 
 export async function setStayStatus(id: string, fd: FormData) {

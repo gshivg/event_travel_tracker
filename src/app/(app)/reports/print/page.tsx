@@ -10,13 +10,14 @@ export default async function MasterSheet() {
   const pl = (id: string | null) => (id ? world.byId.place.get(id)?.name ?? "" : "");
   return (
     <>
-      <PageHeader title={`${world.settings.event_name}: guest master sheet`} sub={`Generated ${fmtDateTime(new Date().toISOString())} IST`} actions={<PrintButton />} />
+      <PageHeader title={`${world.settings.event_name}: attendee master sheet`} sub={`Generated ${fmtDateTime(new Date().toISOString())} IST`} actions={<PrintButton />} />
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-xs [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_td]:align-top [&_th]:border [&_th]:border-border [&_th]:bg-subtle [&_th]:p-1.5 [&_th]:text-left">
           <thead>
             <tr>
               <th>#</th>
-              <th>Guest</th>
+              <th>Attendee</th>
+              <th>Team arranges</th>
               <th>Arrival</th>
               <th>Stay</th>
               <th>Departure</th>
@@ -39,6 +40,7 @@ export default async function MasterSheet() {
                     <div>{[d.designation, d.organization].filter(Boolean).join(", ")}</div>
                     {d.category && <div className="text-muted">{d.category}</div>}
                   </td>
+                  <td>{[d.manage_travel && "travel", d.manage_stay && "stay"].filter(Boolean).join(" + ") || "own"}</td>
                   <td>
                     {arr.map((f) => (
                       <div key={f.id}>

@@ -49,7 +49,7 @@ export default async function TaskPage({ params }: PageProps<"/tasks/[id]">) {
         <dl className="divide-y divide-border px-4 py-2">
           <KV k="Assigned to">{assignee ? <Contact phone={assignee.phone} name={personName(assignee)} /> : "Unassigned"}</KV>
           <KV k="Due">{t.due_at ? `${fmtDateTime(t.due_at)} (${relative(t.due_at)})` : null}</KV>
-          <KV k="Dignitary">{d ? <Link href={`/dignitaries/${d.id}`} className="underline">{d.full_name}</Link> : null}</KV>
+          <KV k="Attendee">{d ? <Link href={`/attendees/${d.id}`} className="underline">{d.full_name}</Link> : null}</KV>
           <KV k="Created by">{t.created_by ? personName(world.byId.profile.get(t.created_by)) : null}</KV>
           <KV k="Completed">{t.completed_at ? fmtDateTime(t.completed_at) : null}</KV>
         </dl>

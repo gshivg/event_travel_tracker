@@ -111,3 +111,27 @@ describe("clash detection", () => {
     expect(findWarnings(w, Date.parse("2026-12-20T04:10:00Z")).some((x) => x.title.startsWith("Dispatch overdue"))).toBe(true);
   });
 });
+
+describe("team-arranged vs self-arranged attendees", () => {
+  const person = (id: string, manage_travel: boolean, manage_stay: boolean) =>
+    ({ id, full_name: id, designation: null, organization: null, category: null, diet: null, accessibility: null, protocol_notes: null, notes: null, liaison_id: null, manage_travel, manage_stay, created_at: "" });
+  const w = (people: ReturnType<typeof person>[], flights: Flight[]): World => ({
+    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], settings: S,
+    byId: { dignitary: new Map(people.map((p) => [p.id, p])), place: new Map(), vehicle: new Map(), profile: new Map(), flight: new Map(flights.map((f) => [f.id, f])) },
+  });
+  const now = Date.parse("2026-12-10T00:00:00Z");
+  test("no 'car'/'room' warnings for someone arranging everything themselves", () => {
+    const warnings = findWarnings(w([person("student", false, false)], [flight({ id: "fs", dignitary_id: "student", scheduled_arr: "2026-12-20T09:00:00Z" })]), now);
+    expect(warnings).toEqual([]);
+  });
+  test("team-arranged attendee: flight without car and missing room are flagged", () => {
+    const titles = findWarnings(w([person("vip", true, true)], [flight({ id: "fv", dignitary_id: "vip", scheduled_arr: "2026-12-20T09:00:00Z" })]), now).map((x) => x.title);
+    expect(titles.some((t) => t.startsWith("No pickup arranged"))).toBe(true);
+    expect(titles.some((t) => t.startsWith("No room yet"))).toBe(true);
+  });
+  test("team arranges only the stay: room flagged, flight not", () => {
+    const titles = findWarnings(w([person("mixed", false, true)], [flight({ id: "fm", dignitary_id: "mixed", scheduled_arr: "2026-12-20T09:00:00Z" })]), now).map((x) => x.title);
+    expect(titles.some((t) => t.startsWith("No room yet"))).toBe(true);
+    expect(titles.some((t) => t.startsWith("No pickup"))).toBe(false);
+  });
+});

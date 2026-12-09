@@ -34,7 +34,7 @@ export default async function StaysPage() {
       />
       {world.stays.length === 0 && (
         <Card>
-          <Empty>No stays yet. Add one from a dignitary&apos;s page or with the button above.</Empty>
+          <Empty>No stays yet. Add one from an attendee&apos;s page or with the button above.</Empty>
         </Card>
       )}
       <div className="space-y-4">
@@ -64,7 +64,7 @@ export default async function StaysPage() {
                     return (
                       <tr key={s.id}>
                         <td>
-                          <Link href={manager ? `/stays/${s.id}` : `/dignitaries/${s.dignitary_id}`} className="font-medium hover:underline">
+                          <Link href={manager ? `/stays/${s.id}` : `/attendees/${s.dignitary_id}`} className="font-medium hover:underline">
                             {d?.full_name}
                           </Link>
                           {s.sharing_with && <div className="text-xs text-muted">with {s.sharing_with}</div>}

@@ -57,6 +57,10 @@ export interface Dignitary {
   protocol_notes: string | null;
   notes: string | null;
   liaison_id: string | null;
+  /** The travel team books/arranges this person's travel (flights, cars). */
+  manage_travel: boolean;
+  /** The travel team books/arranges this person's accommodation. */
+  manage_stay: boolean;
   created_at: string;
 }
 

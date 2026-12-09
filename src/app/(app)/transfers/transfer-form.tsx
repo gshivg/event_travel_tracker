@@ -47,7 +47,7 @@ export function TransferForm({
     <ActionForm action={action} submitLabel={t ? "Save changes" : "Create transfer"}>
       <Section title="Who and what">
         <FormGrid>
-          <Field label="Dignitary">
+          <Field label="Attendee">
             <Select name="dignitary_id" defaultValue={v.dignitary_id ?? ""} required>
               <option value="">Choose…</option>
               {world.dignitaries.map((d) => (

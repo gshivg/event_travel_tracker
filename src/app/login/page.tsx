@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="space-y-1">
           <div className="text-xs font-medium uppercase tracking-wider text-muted">IEEE ANTS · IIT Roorkee</div>
           <h1 className="text-2xl font-semibold tracking-tight">Travel Desk</h1>
-          <p className="text-sm text-muted">Accommodation and travel for our guests. Invited team members only.</p>
+          <p className="text-sm text-muted">Accommodation and travel for attendees. Invited team members only.</p>
         </div>
         {msg && <p className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-danger">{msg}</p>}
         <EmailCodeLogin />

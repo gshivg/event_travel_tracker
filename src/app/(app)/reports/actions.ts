@@ -20,7 +20,7 @@ export async function importWorkbook(_: FormState, fd: FormData): Promise<FormSt
   } catch {
     return { error: "Could not read that file. Save it as .xlsx or .csv and try again." };
   }
-  const guests = sheets.dignitaries ?? sheets.guests ?? Object.values(sheets)[0] ?? [];
+  const guests = sheets.attendees ?? sheets.dignitaries ?? sheets.guests ?? Object.values(sheets)[0] ?? [];
   const vehicles = sheets.vehicles ?? [];
 
   const [{ data: existing }, { data: placesData }] = await Promise.all([
@@ -52,7 +52,7 @@ export async function importWorkbook(_: FormState, fd: FormData): Promise<FormSt
   };
 
   for (const [i, r] of guests.entries()) {
-    const name = pickStr(r, "name", "full name", "dignitary", "guest");
+    const name = pickStr(r, "name", "full name", "attendee", "dignitary", "guest");
     if (!name) {
       problems.push(`Row ${i + 2}: no name, skipped.`);
       continue;
@@ -67,7 +67,17 @@ export async function importWorkbook(_: FormState, fd: FormData): Promise<FormSt
       protocol_notes: pickStr(r, "protocol", "protocol notes"),
       notes: pickStr(r, "notes", "remarks"),
     };
-    const clean = Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null));
+    // "Team arranges travel/stay": yes/no columns if present; otherwise ticked when the row has flight/hotel details.
+    const yesNo = (v: string | null) => (v == null ? null : /^(y|yes|true|1|team|✓|✔)$/i.test(v.trim()));
+    const hasFlight = !!(pickStr(r, "arrival flight", "arr flight") || pickStr(r, "departure flight", "dep flight"));
+    const hasHotel = !!pickStr(r, "hotel", "stay", "accommodation", "guest house");
+    const travelFlag = yesNo(pickStr(r, "team arranges travel", "we arrange travel", "managed travel", "travel by team"));
+    const stayFlag = yesNo(pickStr(r, "team arranges stay", "we arrange stay", "managed stay", "stay by team"));
+    const flags = {
+      manage_travel: travelFlag ?? (hasFlight ? true : null),
+      manage_stay: stayFlag ?? (hasHotel ? true : null),
+    };
+    const clean = Object.fromEntries(Object.entries({ ...fields, ...flags }).filter(([, v]) => v != null));
     const prev = byName.get(name.toLowerCase());
     let id: string;
     if (prev) {
@@ -159,7 +169,7 @@ export async function importWorkbook(_: FormState, fd: FormData): Promise<FormSt
   }
 
   revalidatePath("/", "layout");
-  const summary = `Imported: ${created.guests} new guests, ${created.updated} updated, ${created.flights} flights, ${created.stays} stays, ${created.vehicles} vehicles, ${created.places} new places.`;
+  const summary = `Imported: ${created.guests} new attendees, ${created.updated} updated, ${created.flights} flights, ${created.stays} stays, ${created.vehicles} vehicles, ${created.places} new places.`;
   if (problems.length) return { error: `${summary}\n\nProblems:\n• ${problems.slice(0, 15).join("\n• ")}${problems.length > 15 ? `\n…and ${problems.length - 15} more` : ""}` };
   return { ok: summary };
 }

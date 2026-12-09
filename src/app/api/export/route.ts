@@ -24,13 +24,18 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("template")) {
     addSheet(
       wb,
-      "Dignitaries",
-      ["Name", "Designation", "Organisation", "Category", "Phone", "Email", "Diet", "Accessibility", "Protocol notes", "Notes",
+      "Attendees",
+      ["Name", "Designation", "Organisation", "Type", "Team arranges travel", "Team arranges stay", "Phone", "Email", "Diet", "Accessibility", "Protocol notes", "Notes",
        "Arrival flight", "Arrival from", "Arrival airport", "Arrival time", "Departure flight", "Departure to", "Departure airport", "Departure time",
        "Hotel", "Room", "Check in", "Check out"],
-      [["Prof. A. Sharma", "Director", "IIT Delhi", "Keynote Speaker", "9876543210", "a.sharma@example.com", "Vegetarian", "", "Receive at gate", "",
-        "6E 2134", "BLR", "DED", "2026-12-20 14:30", "6E 2135", "BLR", "DED", "2026-12-22 17:05",
-        "Institute Guest House", "12", "2026-12-20 16:30", "2026-12-22 13:00"]],
+      [
+        ["Prof. A. Sharma", "Director", "IIT Delhi", "Keynote Speaker", "yes", "yes", "9876543210", "a.sharma@example.com", "Vegetarian", "", "Receive at gate", "",
+         "6E 2134", "BLR", "DED", "2026-12-20 14:30", "6E 2135", "BLR", "DED", "2026-12-22 17:05",
+         "Institute Guest House", "12", "2026-12-20 16:30", "2026-12-22 13:00"],
+        ["Riya Verma", "PhD scholar", "IIT Bombay", "Student", "no", "yes", "9811111111", "", "", "", "", "Comes by own train",
+         "", "", "", "", "", "", "", "",
+         "Hostel guest rooms", "", "2026-12-20 10:00", "2026-12-22 12:00"],
+      ],
     );
     addSheet(wb, "Vehicles", ["Vehicle number", "Type", "Seats", "Driver name", "Driver phone", "Vendor"], [["UK 08 AB 1234", "Innova Crysta", 6, "Ramesh", "9876500000", "Doon Travels"]]);
   } else {
@@ -43,11 +48,11 @@ export async function GET(request: NextRequest) {
 
     addSheet(
       wb,
-      "Dignitaries",
-      ["Name", "Designation", "Organisation", "Category", "Phone", "Email", "PA", "PA phone", "Diet", "Accessibility", "Protocol", "Liaison", "Notes"],
+      "Attendees",
+      ["Name", "Designation", "Organisation", "Type", "Team arranges travel", "Team arranges stay", "Phone", "Email", "PA", "PA phone", "Diet", "Accessibility", "Protocol", "Liaison", "Notes"],
       world.dignitaries.map((d) => {
         const c = contacts.get(d.id);
-        return [d.full_name, d.designation, d.organization, d.category, c?.phone, c?.email, c?.alt_contact_name, c?.alt_contact_phone, d.diet, d.accessibility, d.protocol_notes, d.liaison_id ? personName(world.byId.profile.get(d.liaison_id)) : "", d.notes];
+        return [d.full_name, d.designation, d.organization, d.category, d.manage_travel ? "yes" : "no", d.manage_stay ? "yes" : "no", c?.phone, c?.email, c?.alt_contact_name, c?.alt_contact_phone, d.diet, d.accessibility, d.protocol_notes, d.liaison_id ? personName(world.byId.profile.get(d.liaison_id)) : "", d.notes];
       }),
     );
     addSheet(

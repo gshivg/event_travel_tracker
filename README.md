@@ -1,6 +1,6 @@
 # Travel Desk: IEEE ANTS, IIT Roorkee
 
-A private web app for the travel & accommodation team: dignitaries, where they stay, their flights,
+A private web app for the travel & accommodation team: attendees (dignitaries, speakers, students…), where they stay, their flights,
 road transfers (vehicle number + driver contact), tasks, and who is doing what.
 
 **Stack (all free tiers):** Next.js 16 on **Vercel** · **Supabase** (Postgres database, email-code sign-in, private file storage) ·
@@ -10,7 +10,7 @@ OpenStreetMap (travel times, place search) · AirLabs (optional live flight stat
 
 | Area | What it does |
 |---|---|
-| **Dignitaries** | Profile, category, diet, accessibility, protocol notes, liaison volunteer. Phone numbers are visible only to coordinators, the guest's liaison and escorts. |
+| **Attendees** | Dignitaries, speakers, students… with a type, diet, accessibility, protocol notes, liaison volunteer. Two tick-boxes per person, **"We arrange travel"** and **"We arrange stay"**, so self-arranged attendees don't raise warnings. Phone numbers are visible only to coordinators, the person's liaison and escorts. |
 | **Accommodation** | Hotel / guest house, room, check-in/out, status (planned → booked → checked in → out). |
 | **Flights** | Flight number, times, terminal, PNR, ticket upload (private). Live status from AirLabs, or update the expected time by hand. |
 | **Road transfers** | Pickup / drop / local trip, vehicle + driver, escort. **Dispatch time is calculated automatically** from the flight time + OpenStreetMap driving time + traffic buffer, and is re-calculated when a flight is delayed. |
@@ -19,9 +19,9 @@ OpenStreetMap (travel times, place search) · AirLabs (optional live flight stat
 | **Roles** | Admin (profs: manage the invite list), Coordinator (edit everything), Volunteer (view; update own tasks and trips). |
 | **Dashboard** | Next-12-hour dispatch board, today's flights, my tasks, unassigned, overdue, critical warnings. Auto-refreshes. |
 | **Timeline** | Hour-by-hour view of every landing, dispatch, pickup and check-in for a day. Printable. |
-| **Warnings** | Car or escort double-booked, room double-booked, flight with no car, guest with no room, dispatch overdue, missing driver phone, etc. |
+| **Warnings** | Car or escort double-booked, room double-booked, flight with no car, no room for someone whose stay the team arranges, dispatch overdue, missing driver phone, etc. |
 | **One-tap contact** | Call / WhatsApp buttons everywhere; WhatsApp to a driver comes pre-filled with the full trip brief and a Google Maps route. |
-| **Import / export** | Import guests, flights, hotels and vehicles from one Excel/CSV sheet (template included). Export everything to Excel. Printable master sheet (PDF). |
+| **Import / export** | Import attendees (with who arranges travel/stay), flights, hotels and vehicles from one Excel/CSV sheet (template included). Export everything to Excel. Printable master sheet (PDF). |
 | **Duty sheets** | Printable schedule for each driver and each volunteer. |
 | **Notifications** | In-app bell; optional email via Gmail. |
 | **Activity log** | Who changed what, when. |
@@ -138,8 +138,19 @@ People then get an email when a task is assigned to them or they are made escort
 2. **Places** → check the six starter places (airports, stations, IIT Roorkee). The coordinates are approximate, so fix them if needed,
    and **add each hotel / guest house** using the map search (the coordinates are what make travel times work).
 3. **Settings** → adjust the buffers (traffic %, airport reporting time…). For trips to Delhi IGI, 40–60% traffic buffer is sensible.
-4. **Import / export** → download the template, fill in guests (+ flights, hotels) and vehicles, and import. Or add them one by one.
+4. **Import / export** → download the template, fill in attendees (+ who arranges their travel/stay, flights, hotels) and vehicles, and import. Or add them one by one.
 5. For every flight, add a **pickup/drop** (the Warnings page lists flights without a car). Assign vehicle + escort.
+
+### Updating an existing installation
+
+When a new version needs a database change, it comes as a file in [`supabase/migrations/`](supabase/migrations/).
+Run each new file **once** in Supabase → SQL Editor (they are safe to run twice).
+
+| File | What it adds |
+|---|---|
+| `002_attendee_arrangements.sql` | "We arrange travel / stay" tick-boxes. Existing attendees are ticked if they already have flights/cars (travel) or a room (stay). |
+
+A fresh install only needs `schema.sql`, which already includes every migration.
 
 ### Keeping it awake, and after the event
 

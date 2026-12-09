@@ -7,11 +7,11 @@ import { ConfirmButton } from "@/components/forms";
 import { Contact } from "@/components/contact";
 import { FlightRow, StayRow, TaskRow } from "@/components/rows";
 import { TransferCard } from "@/components/transfer-card";
-import { DignitaryForm } from "../dignitary-form";
+import { DignitaryForm } from "../attendee-form";
 import { deleteDignitary, saveDignitary } from "../actions";
 import type { DignitaryContact } from "@/lib/types";
 
-export default async function DignitaryPage({ params }: PageProps<"/dignitaries/[id]">) {
+export default async function AttendeePage({ params }: PageProps<"/attendees/[id]">) {
   const { id } = await params;
   const me = await requireMember();
   const world = await loadWorld();
@@ -49,7 +49,9 @@ export default async function DignitaryPage({ params }: PageProps<"/dignitaries/
         <Card className="lg:col-span-1">
           <CardHeader title="Details" />
           <dl className="divide-y divide-border px-4 py-2">
-            <KV k="Category">{d.category ? <Badge>{d.category}</Badge> : null}</KV>
+            <KV k="Type">{d.category ? <Badge>{d.category}</Badge> : null}</KV>
+            <KV k="Travel">{d.manage_travel ? <Badge tone="blue">team arranges</Badge> : <Badge>on their own</Badge>}</KV>
+            <KV k="Stay">{d.manage_stay ? <Badge tone="blue">team arranges</Badge> : <Badge>on their own</Badge>}</KV>
             <KV k="Liaison">{d.liaison_id ? personName(world.byId.profile.get(d.liaison_id)) : null}</KV>
             <KV k="Diet">{d.diet}</KV>
             <KV k="Accessibility">{d.accessibility}</KV>
@@ -72,13 +74,13 @@ export default async function DignitaryPage({ params }: PageProps<"/dignitaries/
           <Card>
             <CardHeader title="Accommodation" action={add(`/stays/new?dignitary=${id}`)} />
             <div className="divide-y divide-border">
-              {stays.length ? stays.map((s) => <StayRow key={s.id} s={s} world={world} showGuest={false} />) : <Empty>No stay yet.</Empty>}
+              {stays.length ? stays.map((s) => <StayRow key={s.id} s={s} world={world} showGuest={false} />) : <Empty>{d.manage_stay ? "No stay yet." : "They arrange their own stay (add it here if you know it)."}</Empty>}
             </div>
           </Card>
           <Card>
             <CardHeader title="Flights" action={add(`/flights/new?dignitary=${id}`)} />
             <div className="divide-y divide-border">
-              {flights.length ? flights.map((f) => <FlightRow key={f.id} f={f} world={world} showGuest={false} />) : <Empty>No flights yet.</Empty>}
+              {flights.length ? flights.map((f) => <FlightRow key={f.id} f={f} world={world} showGuest={false} />) : <Empty>{d.manage_travel ? "No flights yet." : "They arrange their own travel (add flights here if you know them)."}</Empty>}
             </div>
           </Card>
           <Card>

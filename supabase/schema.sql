@@ -164,7 +164,7 @@ create table public.routes (
   primary key (from_place_id, to_place_id)
 );
 
--- ---------- Dignitaries ---------------------------------------------
+-- ---------- Attendees (table keeps the name "dignitaries") ----------
 create table public.dignitaries (
   id             uuid primary key default gen_random_uuid(),
   full_name      text not null,
@@ -176,6 +176,8 @@ create table public.dignitaries (
   protocol_notes text,
   notes          text,
   liaison_id     uuid references public.profiles (id) on delete set null,
+  manage_travel  boolean not null default false, -- the team arranges their flights/cars
+  manage_stay    boolean not null default false, -- the team arranges their accommodation
   created_by     uuid default auth.uid() references public.profiles (id) on delete set null,
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now()

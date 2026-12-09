@@ -6,7 +6,7 @@ import type { ActivityEntry } from "@/lib/types";
 const entityLabel: Record<string, string> = {
   allowed_emails: "Invite",
   places: "Place",
-  dignitaries: "Dignitary",
+  dignitaries: "Attendee",
   dignitary_contacts: "Contact details",
   stays: "Stay",
   flights: "Flight",

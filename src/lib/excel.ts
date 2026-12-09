@@ -60,7 +60,7 @@ function cellValue(v: ExcelJS.CellValue): string | Date | null {
   return String(v);
 }
 
-/** Read an uploaded .xlsx or .csv into { sheetName(normalised): rows }. CSV → "dignitaries". */
+/** Read an uploaded .xlsx or .csv into { sheetName(normalised): rows }. CSV → "dignitaries" (attendees). */
 export async function readUpload(file: File): Promise<Record<string, Row[]>> {
   const buf = Buffer.from(await file.arrayBuffer());
   if (file.name.toLowerCase().endsWith(".csv")) {
