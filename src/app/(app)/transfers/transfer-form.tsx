@@ -73,7 +73,7 @@ export function TransferForm({
               ))}
             </Select>
           </Field>
-          <Field label="Type">
+          <Field label="Type" hint="With a linked flight this is set for you: arrival = pickup, departure = drop.">
             <Select name="kind" defaultValue={v.kind ?? "pickup"}>
               {opts(LABELS.transferKind).map((o) => (
                 <option key={o.value} value={o.value}>

@@ -20,6 +20,11 @@ export function flightTime(f: Flight | null | undefined, which: "dep" | "arr") {
   return which === "dep" ? f.estimated_dep ?? f.scheduled_dep : f.estimated_arr ?? f.scheduled_arr;
 }
 
+/** A trip linked to a flight is a pickup for an arrival and a drop for a departure. */
+export function kindForFlight(f: Pick<Flight, "direction">): TransferKind {
+  return f.direction === "arrival" ? "pickup" : "drop";
+}
+
 export interface Schedule {
   pickup_at: string | null;
   dispatch_at: string | null;
@@ -40,7 +45,9 @@ export function computeSchedule(opts: {
   manualPickup: string | null;
   settings: Settings;
 }): Schedule {
-  const { kind, flight, travelMin, manualPickup, settings: s } = opts;
+  const { flight, travelMin, manualPickup, settings: s } = opts;
+  // The flight decides: a "pickup" linked to a departure would otherwise use its landing at the far end.
+  const kind = flight ? kindForFlight(flight) : opts.kind;
   const travel = travelMin == null ? null : bufferedTravel(travelMin, s);
 
   if (kind === "pickup" && flight) {
@@ -57,7 +64,8 @@ export function computeSchedule(opts: {
     const dep = flightTime(flight, "dep");
     if (dep) {
       const reach = addMinutes(dep, -s.airport_reporting_min);
-      const pickup = travel == null ? null : addMinutes(reach, -travel);
+      // Drive time unknown (a place has no map location): fall back to a pickup time typed in.
+      const pickup = travel == null ? manualPickup : addMinutes(reach, -travel);
       return { reach_by: reach, pickup_at: pickup, dispatch_at: pickup ? addMinutes(pickup, -s.driver_lead_min) : null };
     }
   }

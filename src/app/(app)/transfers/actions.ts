@@ -7,18 +7,25 @@ import { bool, dt, friendly, str } from "@/lib/form";
 import { planTransfer } from "@/lib/transfer-schedule";
 import { sendMail } from "@/lib/mail";
 import type { FormState } from "@/components/forms";
-import type { Place, TransferKind, TransferStatus } from "@/lib/types";
+import type { Flight, Place, TransferKind, TransferStatus } from "@/lib/types";
+import { kindForFlight } from "@/lib/schedule";
 import { transferLooksReversed } from "@/lib/route-check";
 import { fmtDateTime } from "@/lib/time";
 
 export async function saveTransfer(id: string | null, _: FormState, fd: FormData): Promise<FormState> {
   await requireManager();
   const supabase = await getSupabase();
-  const kind = (str(fd, "kind") ?? "local") as TransferKind;
+  let kind = (str(fd, "kind") ?? "local") as TransferKind;
   const auto = bool(fd, "auto_schedule");
+  const flightId = kind === "local" ? null : str(fd, "flight_id");
+  // A linked flight decides the type: arrival → pickup, departure → drop.
+  if (flightId) {
+    const { data: f } = await supabase.from("flights").select("direction").eq("id", flightId).maybeSingle();
+    if (f) kind = kindForFlight(f as Pick<Flight, "direction">);
+  }
   const base = {
     dignitary_id: str(fd, "dignitary_id"),
-    flight_id: kind === "local" ? null : str(fd, "flight_id"),
+    flight_id: flightId,
     kind,
     from_place_id: str(fd, "from_place_id"),
     to_place_id: str(fd, "to_place_id"),
@@ -53,7 +60,12 @@ export async function saveTransfer(id: string | null, _: FormState, fd: FormData
         distance_km: plan.distance_km,
       };
   if (!row.pickup_at && !row.dispatch_at)
-    return { error: "No time could be worked out. Link a flight with times, or enter the pickup time." };
+    return {
+      error:
+        kind === "drop" && base.flight_id && plan.travel_min == null
+          ? "The drive time is not known, so the pickup time can't be worked out. Add a map location to both places, or type the pickup time."
+          : "No time could be worked out. Link a flight with times, or enter the pickup time.",
+    };
 
   let prevEscort: string | null = null;
   if (id) {
@@ -114,6 +126,29 @@ export async function swapTransferRoute(id: string): Promise<FormState> {
   const { data: t } = await supabase.from("transfers").select("from_place_id, to_place_id").eq("id", id).single();
   if (!t) return { error: "Trip not found" };
   const { error } = await supabase.from("transfers").update({ from_place_id: t.to_place_id, to_place_id: t.from_place_id }).eq("id", id);
+  if (error) return { error: friendly(error) };
+  revalidatePath("/", "layout");
+}
+
+/** Make a trip match its linked flight (type, direction of travel) and recalculate its times. */
+export async function fixTransferForFlight(id: string): Promise<FormState> {
+  await requireManager();
+  const supabase = await getSupabase();
+  const { data: t } = await supabase.from("transfers").select("*").eq("id", id).single();
+  if (!t?.flight_id) return { error: "Trip not found" };
+  const { data: f } = await supabase.from("flights").select("direction").eq("id", t.flight_id).single();
+  if (!f) return { error: "Flight not found" };
+  const kind = kindForFlight(f as Pick<Flight, "direction">);
+  const { data: ends } = await supabase.from("places").select("*").in("id", [t.from_place_id, t.to_place_id].filter(Boolean));
+  const place = (pid: string | null) => (ends as Place[] | null)?.find((p) => p.id === pid);
+  const swap = transferLooksReversed(kind, place(t.from_place_id), place(t.to_place_id));
+  const fixed = { ...t, kind, ...(swap ? { from_place_id: t.to_place_id, to_place_id: t.from_place_id } : {}) };
+  const plan = await planTransfer(supabase, fixed);
+  const times = t.auto_schedule ? plan : { travel_min: plan.travel_min, distance_km: plan.distance_km };
+  const { error } = await supabase
+    .from("transfers")
+    .update({ kind, from_place_id: fixed.from_place_id, to_place_id: fixed.to_place_id, ...times })
+    .eq("id", id);
   if (error) return { error: friendly(error) };
   revalidatePath("/", "layout");
 }

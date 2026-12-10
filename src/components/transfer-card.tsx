@@ -9,10 +9,10 @@ import { Contact } from "./contact";
 import { ActionButton, QuickSelect } from "./forms";
 import { opts } from "./status";
 import { Badge, cx } from "./ui";
-import { setTransferStatus, swapTransferRoute } from "@/app/(app)/transfers/actions";
+import { fixTransferForFlight, setTransferStatus, swapTransferRoute } from "@/app/(app)/transfers/actions";
 import { transferLooksReversed } from "@/lib/route-check";
 import { driverMessage } from "@/lib/messages";
-import { tripTimes } from "@/lib/schedule";
+import { kindForFlight, tripTimes } from "@/lib/schedule";
 
 export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transfer; world: World; canEdit: boolean; showDate?: boolean }) {
   const d = world.byId.dignitary.get(t.dignitary_id);
@@ -27,7 +27,8 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
   const soon = t.status === "planned" && times.main && +new Date(times.main) - now < 60 * 60_000 && !overdue;
   const fmt = showDate ? fmtDateTime : fmtTime;
   const dir = directionsHref(from, to);
-  const reversed = transferLooksReversed(t.kind, from, to);
+  const wrongKind = f && t.kind !== "local" && t.kind !== kindForFlight(f);
+  const reversed = !wrongKind && transferLooksReversed(t.kind, from, to);
 
   return (
     <div className={cx("space-y-3 px-4 py-3", overdue && "bg-red-500/5")}>
@@ -54,6 +55,14 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
               </a>
             )}
           </div>
+          {wrongKind && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-warn">
+              <span>
+                Saved as a {t.kind}, but {f.flight_number} is {f.direction === "arrival" ? "an arrival" : "a departure"}, so the times are wrong.
+              </span>
+              {canEdit && <ActionButton action={fixTransferForFlight.bind(null, t.id)}>Fix and recalculate</ActionButton>}
+            </div>
+          )}
           {reversed && (
             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-warn">
               <span>

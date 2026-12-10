@@ -1,5 +1,5 @@
 import type { World } from "./data";
-import { busyWindow } from "./schedule";
+import { busyWindow, kindForFlight } from "./schedule";
 import { fmtDateTime, fmtTime } from "./time";
 import { flightLooksReversed, transferLooksReversed } from "./route-check";
 
@@ -97,8 +97,11 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
       const v = w.byId.vehicle.get(t.vehicle_id);
       if (v && !v.driver_phone) out.push({ level: "info", title: `Driver phone missing for ${v.reg_number}`, detail: who, href: `/vehicles/${v.id}` });
     }
-    // 4b. Entered the wrong way round
-    if (transferLooksReversed(t.kind, w.byId.place.get(t.from_place_id ?? ""), w.byId.place.get(t.to_place_id ?? "")))
+    // 4b. Type doesn't match the linked flight, or entered the wrong way round
+    const tf = t.flight_id ? w.byId.flight.get(t.flight_id) : null;
+    if (tf && t.kind !== "local" && t.kind !== kindForFlight(tf))
+      out.push({ level: "critical", title: `Wrong trip type: ${who}`, detail: `Saved as a ${t.kind} for ${tf.flight_number}, which is a ${tf.direction}. Its times are wrong; open it and press "Fix and recalculate"`, href: `/transfers/${t.id}` });
+    else if (transferLooksReversed(t.kind, w.byId.place.get(t.from_place_id ?? ""), w.byId.place.get(t.to_place_id ?? "")))
       out.push({ level: "warning", title: `Route backwards: ${who}`, detail: `This ${t.kind} goes the wrong way. Open it and press "Swap From and To"`, href: `/transfers/${t.id}` });
     // 5. Travel time unknown
     if (t.travel_min == null) {

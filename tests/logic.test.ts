@@ -262,3 +262,20 @@ describe("backwards routes", () => {
     expect(transferLooksReversed("local", hostel, airport)).toBe(false);
   });
 });
+
+describe("departure trips", () => {
+  const dep = flight({ direction: "departure", scheduled_dep: "2026-12-20T04:30:00.000Z", scheduled_arr: "2026-12-20T07:30:00.000Z" });
+  test("a trip saved as a pickup still uses the take-off time", () => {
+    for (const kind of ["drop", "pickup"] as const) {
+      const s = computeSchedule({ kind, flight: dep, travelMin: 79, manualPickup: null, settings: S });
+      expect(fmtTime(s.reach_by)).toBe("08:00"); // 2 h before the 10:00 take-off
+      expect(fmtTime(s.pickup_at)).toBe("06:02"); // minus 79 min × 1.3 + 15
+      expect(fmtTime(s.dispatch_at)).toBe("05:42");
+    }
+  });
+  test("drive time unknown: uses a typed pickup time", () => {
+    const s = computeSchedule({ kind: "drop", flight: dep, travelMin: null, manualPickup: "2026-12-20T00:30:00.000Z", settings: S });
+    expect(fmtTime(s.pickup_at)).toBe("06:00");
+    expect(fmtTime(s.reach_by)).toBe("08:00");
+  });
+});
