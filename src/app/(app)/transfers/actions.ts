@@ -7,7 +7,8 @@ import { bool, dt, friendly, str } from "@/lib/form";
 import { planTransfer } from "@/lib/transfer-schedule";
 import { sendMail } from "@/lib/mail";
 import type { FormState } from "@/components/forms";
-import type { TransferKind, TransferStatus } from "@/lib/types";
+import type { Place, TransferKind, TransferStatus } from "@/lib/types";
+import { transferLooksReversed } from "@/lib/route-check";
 import { fmtDateTime } from "@/lib/time";
 
 export async function saveTransfer(id: string | null, _: FormState, fd: FormData): Promise<FormState> {
@@ -32,6 +33,13 @@ export async function saveTransfer(id: string | null, _: FormState, fd: FormData
   };
   if (!base.dignitary_id) return { error: "Choose a dignitary." };
   if (!base.from_place_id || !base.to_place_id) return { error: "Choose both the From and To places." };
+  if (base.from_place_id === base.to_place_id) return { error: "From and To are the same place." };
+
+  // A pickup entered as "Hostel → Airport" (or a drop as "Airport → Hostel") is the wrong way round: fix it.
+  const { data: ends } = await supabase.from("places").select("*").in("id", [base.from_place_id, base.to_place_id]);
+  const place = (pid: string) => (ends as Place[] | null)?.find((p) => p.id === pid);
+  if (transferLooksReversed(kind, place(base.from_place_id), place(base.to_place_id)))
+    [base.from_place_id, base.to_place_id] = [base.to_place_id, base.from_place_id];
 
   const plan = await planTransfer(supabase, { ...base, pickup_at: dt(fd, "pickup_at") }, { force: bool(fd, "refresh_route") });
   const row = auto
@@ -97,4 +105,15 @@ export async function deleteTransfer(id: string) {
   await supabase.from("transfers").delete().eq("id", id);
   revalidatePath("/", "layout");
   redirect("/transfers");
+}
+
+/** Swap a transfer's From and To (for one entered the wrong way round). Drive time is the same both ways. */
+export async function swapTransferRoute(id: string): Promise<FormState> {
+  await requireManager();
+  const supabase = await getSupabase();
+  const { data: t } = await supabase.from("transfers").select("from_place_id, to_place_id").eq("id", id).single();
+  if (!t) return { error: "Trip not found" };
+  const { error } = await supabase.from("transfers").update({ from_place_id: t.to_place_id, to_place_id: t.from_place_id }).eq("id", id);
+  if (error) return { error: friendly(error) };
+  revalidatePath("/", "layout");
 }

@@ -4,7 +4,8 @@ import { fromInput, toInput, istDayKey, fmtTime } from "../src/lib/time";
 import { waNumber } from "../src/lib/phone";
 import { findWarnings } from "../src/lib/clashes";
 import { pickDate } from "../src/lib/excel";
-import type { Flight, Transfer } from "../src/lib/types";
+import { flightLooksReversed, transferLooksReversed } from "../src/lib/route-check";
+import type { Flight, Place, Transfer } from "../src/lib/types";
 import type { World } from "../src/lib/data";
 import type { GroupTrip } from "../src/lib/types";
 
@@ -242,5 +243,22 @@ describe("calendar feed", () => {
     expect(ics).toContain("SUMMARY:In-charge: Banquet buses");
     expect(ics).not.toContain("Driver leaves");
     expect(ics).toContain("Jolly Grant Airport → Visitors' Hostel");
+  });
+});
+
+describe("backwards routes", () => {
+  const airport = { id: "a", name: "Test Airport", kind: "airport", code: "DED" } as Place;
+  const hostel = { id: "h", name: "Test Hostel", kind: "hostel", code: null } as Place;
+  test("arrival typed with our airport first", () => {
+    expect(flightLooksReversed({ direction: "arrival", origin: "DED", destination: "BLR" }, airport)).toBe(true);
+    expect(flightLooksReversed({ direction: "arrival", origin: "BLR", destination: "DED" }, airport)).toBe(false);
+    expect(flightLooksReversed({ direction: "departure", origin: "BLR", destination: "ded" }, airport)).toBe(true);
+    expect(flightLooksReversed({ direction: "arrival", origin: null, destination: null }, airport)).toBe(false);
+  });
+  test("pickup going to the airport", () => {
+    expect(transferLooksReversed("pickup", hostel, airport)).toBe(true);
+    expect(transferLooksReversed("pickup", airport, hostel)).toBe(false);
+    expect(transferLooksReversed("drop", airport, hostel)).toBe(true);
+    expect(transferLooksReversed("local", hostel, airport)).toBe(false);
   });
 });

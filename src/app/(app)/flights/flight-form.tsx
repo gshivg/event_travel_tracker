@@ -33,10 +33,10 @@ export function FlightForm({ action, world, f, defaults = {} }: { action: (s: Fo
           <Field label="Airline">
             <Input name="airline" defaultValue={v.airline ?? ""} placeholder="IndiGo" />
           </Field>
-          <Field label="From (city / airport)">
+          <Field label="Flying from (city / airport)" hint="Arrival: their home city. Departure: our airport.">
             <Input name="origin" defaultValue={v.origin ?? ""} placeholder="BLR" />
           </Field>
-          <Field label="To (city / airport)">
+          <Field label="Flying to (city / airport)" hint="Arrival: our airport (e.g. DED). Departure: their home city.">
             <Input name="destination" defaultValue={v.destination ?? ""} placeholder="DED" />
           </Field>
           <Field label="Our airport (where the car goes)">

@@ -110,10 +110,10 @@ export function TransferForm({
 
       <Section title="Route">
         <FormGrid>
-          <Field label="From">
+          <Field label="From" hint="Pickup: the airport / station. Drop: where they stay.">
             {placeSelect("from_place_id", v.from_place_id)}
           </Field>
-          <Field label="To">
+          <Field label="To" hint="Pickup: where they stay. Drop: the airport / station.">
             {placeSelect("to_place_id", v.to_place_id)}
           </Field>
         </FormGrid>

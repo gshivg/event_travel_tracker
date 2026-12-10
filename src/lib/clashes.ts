@@ -1,6 +1,7 @@
 import type { World } from "./data";
 import { busyWindow } from "./schedule";
 import { fmtDateTime, fmtTime } from "./time";
+import { flightLooksReversed, transferLooksReversed } from "./route-check";
 
 export type WarningLevel = "critical" | "warning" | "info";
 
@@ -83,6 +84,10 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
     }
   }
 
+  for (const f of w.flights)
+    if (flightLooksReversed(f, w.byId.place.get(f.airport_id ?? "")))
+      out.push({ level: "warning", title: `Flight backwards: ${f.flight_number}`, detail: `${name(f.dignitary_id)} · ${f.direction} entered as ${f.origin} → ${f.destination}`, href: `/flights/${f.id}` });
+
   for (const t of live) {
     const who = name(t.dignitary_id);
     // 4. No vehicle / driver
@@ -92,6 +97,9 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
       const v = w.byId.vehicle.get(t.vehicle_id);
       if (v && !v.driver_phone) out.push({ level: "info", title: `Driver phone missing for ${v.reg_number}`, detail: who, href: `/vehicles/${v.id}` });
     }
+    // 4b. Entered the wrong way round
+    if (transferLooksReversed(t.kind, w.byId.place.get(t.from_place_id ?? ""), w.byId.place.get(t.to_place_id ?? "")))
+      out.push({ level: "warning", title: `Route backwards: ${who}`, detail: `This ${t.kind} goes the wrong way. Open it and press "Swap From and To"`, href: `/transfers/${t.id}` });
     // 5. Travel time unknown
     if (t.travel_min == null) {
       out.push({

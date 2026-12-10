@@ -6,10 +6,11 @@ import { fmtDateTime, fmtDuration, fmtTime, relative, nowMs } from "@/lib/time";
 import { LABELS, type Transfer } from "@/lib/types";
 import { directionsHref } from "@/lib/phone";
 import { Contact } from "./contact";
-import { QuickSelect } from "./forms";
+import { ActionButton, QuickSelect } from "./forms";
 import { opts } from "./status";
 import { Badge, cx } from "./ui";
-import { setTransferStatus } from "@/app/(app)/transfers/actions";
+import { setTransferStatus, swapTransferRoute } from "@/app/(app)/transfers/actions";
+import { transferLooksReversed } from "@/lib/route-check";
 import { driverMessage } from "@/lib/messages";
 import { tripTimes } from "@/lib/schedule";
 
@@ -26,6 +27,7 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
   const soon = t.status === "planned" && times.main && +new Date(times.main) - now < 60 * 60_000 && !overdue;
   const fmt = showDate ? fmtDateTime : fmtTime;
   const dir = directionsHref(from, to);
+  const reversed = transferLooksReversed(t.kind, from, to);
 
   return (
     <div className={cx("space-y-3 px-4 py-3", overdue && "bg-red-500/5")}>
@@ -52,6 +54,14 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
               </a>
             )}
           </div>
+          {reversed && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-warn">
+              <span>
+                Route looks backwards: a {t.kind === "pickup" ? "pickup should go from the airport / station to where they stay" : "drop should end at the airport / station"}.
+              </span>
+              {canEdit && <ActionButton action={swapTransferRoute.bind(null, t.id)}>Swap From and To</ActionButton>}
+            </div>
+          )}
         </div>
         {canEdit ? (
           <QuickSelect action={setTransferStatus.bind(null, t.id)} name="status" value={t.status} options={opts(LABELS.transferStatus)} />

@@ -10,7 +10,8 @@ import { FlightStatusBadge } from "@/components/status";
 import { ExtLink } from "@/components/rows";
 import { TransferCard } from "@/components/transfer-card";
 import { FlightForm } from "../flight-form";
-import { deleteFlight, refreshFlight, removeTicket, saveFlight, setManualEstimate } from "../actions";
+import { deleteFlight, refreshFlight, removeTicket, saveFlight, setManualEstimate, swapFlightRoute } from "../actions";
+import { flightLooksReversed } from "@/lib/route-check";
 import { LABELS } from "@/lib/types";
 
 export default async function FlightPage({ params }: PageProps<"/flights/[id]">) {
@@ -40,6 +41,14 @@ export default async function FlightPage({ params }: PageProps<"/flights/[id]">)
           </>
         }
       />
+      {flightLooksReversed(f, airport) && (
+        <Card className="flex flex-wrap items-center gap-3 border-warn/40 p-4 text-sm">
+          <span className="text-warn">
+            {f.direction === "arrival" ? `An arrival should end at ${airport?.code}, but this says ${f.origin} → ${f.destination}.` : `A departure should start at ${airport?.code}, but this says ${f.origin} → ${f.destination}.`}
+          </span>
+          {manager && <ActionButton action={swapFlightRoute.bind(null, f.id)}>Swap to {f.destination} → {f.origin}</ActionButton>}
+        </Card>
+      )}
       <Card>
         <CardHeader title="Status" action={<FlightStatusBadge s={f.live_status} />} />
         <dl className="divide-y divide-border px-4 py-2">
