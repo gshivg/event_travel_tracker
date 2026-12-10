@@ -24,6 +24,7 @@ export default async function FlightsPage() {
     <>
       <PageHeader
         title="Flights"
+        pdf="flights"
         sub={`${world.flights.filter((f) => f.direction === "arrival").length} arrivals · ${world.flights.filter((f) => f.direction === "departure").length} departures`}
         actions={
           <>

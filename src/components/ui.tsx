@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FileDown } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -63,14 +64,28 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
   );
 }
 
-export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
+/** Downloads the section's PDF (built by /api/pdf/[section]). A plain link, so the browser saves the file. */
+export function PdfButton({ section, label = "PDF" }: { section: string; label?: string }) {
+  return (
+    <a href={`/api/pdf/${section}`} download className={cx(btnBase, btnVariants.secondary, btnSizes.md)} title="Download as PDF">
+      <FileDown size={15} /> {label}
+    </a>
+  );
+}
+
+export function PageHeader({ title, sub, actions, pdf }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; pdf?: string }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {sub && <p className="mt-0.5 text-sm text-muted">{sub}</p>}
       </div>
-      {actions && <div className="no-print flex flex-wrap gap-2">{actions}</div>}
+      {(actions || pdf) && (
+        <div className="no-print flex flex-wrap gap-2">
+          {pdf && <PdfButton section={pdf} />}
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

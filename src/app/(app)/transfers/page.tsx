@@ -33,6 +33,7 @@ export default async function TransfersPage({ searchParams }: PageProps<"/transf
       <AutoRefresh />
       <PageHeader
         title="Road transfers"
+        pdf="transfers"
         sub="Airport and station pickups, drops and local trips. Dispatch times follow flight delays."
         actions={
           isManager(me) && (

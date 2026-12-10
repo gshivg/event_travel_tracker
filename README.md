@@ -24,7 +24,7 @@ OpenStreetMap (travel times, place search) · AirLabs (optional live flight stat
 | **Timeline** | Hour-by-hour view of every landing, dispatch, pickup and check-in for a day. Printable. |
 | **Warnings** | Car or escort double-booked, room double-booked, flight with no car, no room for someone whose stay the team arranges, dispatch overdue, missing driver phone, etc. |
 | **One-tap contact** | Call / WhatsApp buttons everywhere; WhatsApp to a driver comes pre-filled with the full trip brief and a Google Maps route. |
-| **Import / export** | Import attendees (with who arranges travel/stay), flights, hotels and vehicles from one Excel/CSV sheet (template included). Export everything to Excel. Printable master sheet (PDF). |
+| **Import / export** | Import attendees (with who arranges travel/stay), flights, hotels and vehicles from one Excel/CSV sheet (template included). Export everything to Excel. Printable master sheet (PDF). Every section (Attendees, Accommodation, Flights, Road, Vehicles, E-buggies, Tasks, Places, Team) has a **PDF** button that downloads that section, grouped by day / place / vehicle, with gaps in red. |
 | **Duty sheets** | Printable schedule for each driver and each volunteer. |
 | **Calendar** | Everyone can add their own duties (tasks, escort trips, in-charge duties, reminders) to Google / Apple / Outlook calendar in one click from Duty sheets or Profile. Private link per person; it keeps updating. |
 | **Notifications** | In-app bell; optional email via Gmail. |

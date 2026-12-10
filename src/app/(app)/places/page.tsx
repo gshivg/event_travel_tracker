@@ -12,6 +12,7 @@ export default async function PlacesPage() {
     <>
       <PageHeader
         title="Places"
+        pdf="places"
         sub="Airports, stations, hotels and guest houses. Open one to see travel times."
         actions={
           isManager(me) && (

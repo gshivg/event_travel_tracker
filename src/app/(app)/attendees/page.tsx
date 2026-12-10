@@ -51,6 +51,7 @@ export default async function AttendeesPage({ searchParams }: PageProps<"/attend
     <>
       <PageHeader
         title="Attendees"
+        pdf="attendees"
         sub={`${world.dignitaries.length} people · team arranges travel for ${count.travel}, stay for ${count.stay}`}
         actions={
           manager && (

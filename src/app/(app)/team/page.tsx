@@ -23,7 +23,7 @@ export default async function TeamPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Team" sub="Admins manage the invite list. Coordinators edit data. Volunteers view and update their own tasks and trips." />
+      <PageHeader title="Team" pdf="team" sub="Admins manage the invite list. Coordinators edit data. Volunteers view and update their own tasks and trips." />
 
       <Card>
         <CardHeader title="People" sub={`${people.length} signed in at least once`} />

@@ -39,6 +39,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/tasks">) {
     <>
       <PageHeader
         title="Tasks"
+        pdf="tasks"
         sub={`${done} of ${world.tasks.length} done`}
         actions={
           isManager(me) && (

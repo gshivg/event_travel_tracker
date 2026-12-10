@@ -68,7 +68,7 @@ export const loadWorld = cache(async (): Promise<World> => {
   };
 });
 
-export const personName = (p?: Profile | null) => (p ? p.full_name || p.email.split("@")[0] : "Unassigned");
+export { personName } from "./people";
 
 export const loadBuggies = cache(async () => {
   const supabase = await getSupabase();

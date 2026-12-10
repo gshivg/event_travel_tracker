@@ -78,6 +78,7 @@ export default async function BuggiesPage() {
       <AutoRefresh seconds={15} />
       <PageHeader
         title="E-buggies"
+        pdf="buggies"
         sub={`${buggies.length} buggies · ${live} sharing live location · map updates every 15 s`}
         actions={
           manager && (

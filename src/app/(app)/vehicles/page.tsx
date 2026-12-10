@@ -17,6 +17,7 @@ export default async function VehiclesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Vehicles & drivers"
+        pdf="vehicles"
         sub={`${world.vehicles.filter((v) => v.active).length} available`}
         actions={
           manager && (

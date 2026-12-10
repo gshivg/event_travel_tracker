@@ -23,6 +23,7 @@ export default async function StaysPage() {
     <>
       <PageHeader
         title="Accommodation"
+        pdf="stays"
         sub={`${world.stays.filter((s) => s.status !== "cancelled").length} stays · ${inHouse} checked in now`}
         actions={
           manager && (
