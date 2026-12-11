@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { getSupabase, isManager, requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
-import { Badge, Card, CardHeader, Empty, KV, LinkButton, PageHeader } from "@/components/ui";
+import { Badge, Card, CardHeader, Empty, KV, LinkButton, PageHeader, PdfButton } from "@/components/ui";
 import { ConfirmButton } from "@/components/forms";
 import { Contact } from "@/components/contact";
 import { FlightRow, StayRow, TaskRow } from "@/components/rows";
@@ -38,11 +38,14 @@ export default async function AttendeePage({ params }: PageProps<"/attendees/[id
         title={d.full_name}
         sub={[d.designation, d.organization].filter(Boolean).join(", ")}
         actions={
-          manager && (
-            <ConfirmButton action={deleteDignitary.bind(null, d.id)} message={`Delete ${d.full_name} and all their stays, flights and transfers?`} size="sm">
-              Delete
-            </ConfirmButton>
-          )
+          <>
+            <PdfButton href={`/api/itinerary/${d.id}`} label="Itinerary PDF" title="Download this guest's itinerary (flights, cars, stay) to email them" />
+            {manager && (
+              <ConfirmButton action={deleteDignitary.bind(null, d.id)} message={`Delete ${d.full_name} and all their stays, flights and transfers?`} size="sm">
+                Delete
+              </ConfirmButton>
+            )}
+          </>
         }
       />
       <div className="grid gap-6 lg:grid-cols-3">

@@ -65,9 +65,9 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
 }
 
 /** Downloads the section's PDF (built by /api/pdf/[section]). A plain link, so the browser saves the file. */
-export function PdfButton({ section, label = "PDF" }: { section: string; label?: string }) {
+export function PdfButton({ section, href, label = "PDF", title = "Download as PDF" }: { section?: string; href?: string; label?: string; title?: string }) {
   return (
-    <a href={`/api/pdf/${section}`} download className={cx(btnBase, btnVariants.secondary, btnSizes.md)} title="Download as PDF">
+    <a href={href ?? `/api/pdf/${section}`} download className={cx(btnBase, btnVariants.secondary, btnSizes.md)} title={title}>
       <FileDown size={15} /> {label}
     </a>
   );

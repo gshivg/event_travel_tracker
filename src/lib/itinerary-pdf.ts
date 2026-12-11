@@ -1,0 +1,477 @@
+import "server-only";
+import { jsPDF } from "jspdf";
+import type { World } from "./data";
+import type { Logo } from "./logos";
+import { pdfText } from "./pdf";
+import { personName } from "./people";
+import { tripTimes } from "./schedule";
+import { fmtDate, fmtDuration, fmtLongDate, fmtTime, istDayKey } from "./time";
+import type { Dignitary, Flight, Place, Profile, Stay, Transfer } from "./types";
+
+type RGB = [number, number, number];
+
+/** Brand colours for the itinerary. Change these to restyle the whole PDF. */
+export const BRAND = {
+  navy: [0, 40, 85] as RGB, // #002855
+  blue: [0, 98, 155] as RGB, // #00629B (IEEE blue)
+  sky: [0, 134, 190] as RGB, // #0086BE
+  tint: [232, 241, 247] as RGB, // #E8F1F7
+  ink: [28, 32, 38] as RGB,
+  muted: [96, 104, 114] as RGB,
+  rule: [205, 220, 232] as RGB,
+  white: [255, 255, 255] as RGB,
+};
+
+const PAGE_W = 595.28;
+const PAGE_H = 841.89;
+const M = 40;
+const BOTTOM = PAGE_H - 56;
+const TIME_X = M;
+const RAIL_X = M + 64;
+const BODY_X = RAIL_X + 16;
+const BODY_W = PAGE_W - M - BODY_X;
+
+interface Entry {
+  sort: number;
+  /** Shown in the time column; "" when the time is not known yet. */
+  time: string;
+  timeLabel: string;
+  tag: string;
+  title: string;
+  lines: string[];
+}
+
+const dayMonth = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+/** "17 - 20 Dec" (or "30 Dec - 2 Jan"). */
+function dayRange(a: string, b: string) {
+  const [x, y] = [dayMonth.format(new Date(a)), dayMonth.format(new Date(b))];
+  const [xd, xm] = x.split(" ");
+  return xm === y.split(" ")[1] ? `${xd} - ${y}` : `${x} - ${y}`;
+}
+
+const joinDot = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join("  ·  ");
+const ms = (iso: string | null | undefined) => (iso ? +new Date(iso) : NaN);
+
+/** "Dehradun (DED)" when a place with that code is known, else the code. */
+function airportName(code: string | null, places: Place[]) {
+  if (!code) return "";
+  const p = places.find((x) => x.code?.toUpperCase() === code.toUpperCase());
+  return p ? `${p.name} (${code.toUpperCase()})` : code.toUpperCase();
+}
+
+function flightEntry(f: Flight, places: Place[]): Entry {
+  const arrival = f.direction === "arrival";
+  const dep = f.scheduled_dep ?? f.estimated_dep;
+  const arr = f.scheduled_arr ?? f.estimated_arr;
+  const key = arrival ? arr ?? dep : dep ?? arr;
+  const from = airportName(f.origin, places);
+  const to = airportName(f.destination, places);
+  const lines = [
+    from || to ? `${from || "?"}  to  ${to || "?"}` : "",
+    joinDot(dep && `Departs ${fmtTime(dep)}`, arr && `Arrives ${fmtTime(arr)}${istDayKey(arr) !== istDayKey(dep ?? arr) ? ` (${fmtDate(arr)})` : ""}`),
+    joinDot(f.terminal && `Terminal ${f.terminal}`, f.pnr && `PNR ${f.pnr}`),
+  ];
+  const est = arrival ? f.estimated_arr : f.estimated_dep;
+  const sched = arrival ? f.scheduled_arr : f.scheduled_dep;
+  if (est && sched && Math.abs(ms(est) - ms(sched)) >= 5 * 60_000) {
+    lines.push(`Latest airline estimate: ${arrival ? "arrives" : "departs"} ${fmtTime(est)}`);
+  }
+  return {
+    sort: ms(key),
+    time: key ? fmtTime(key) : "",
+    timeLabel: arrival ? "arrives" : "departs",
+    tag: arrival ? "ARRIVAL FLIGHT" : "DEPARTURE FLIGHT",
+    title: joinDot(`Flight ${f.flight_number}`, f.airline),
+    lines: lines.filter(Boolean),
+  };
+}
+
+function carEntry(t: Transfer, w: World): Entry {
+  const tt = tripTimes(t, w.settings);
+  const from = t.from_place_id ? w.byId.place.get(t.from_place_id) : null;
+  const to = t.to_place_id ? w.byId.place.get(t.to_place_id) : null;
+  const v = t.vehicle_id ? w.byId.vehicle.get(t.vehicle_id) : null;
+  const escort = t.escort_id ? w.byId.profile.get(t.escort_id) : null;
+  const lines: string[] = [];
+  if (t.kind === "drop" && tt.pickup) lines.push(`Please be ready at ${from?.name ?? "the pickup point"} by ${fmtTime(tt.pickup)}.`);
+  if (t.kind === "pickup" && from && (from.kind === "airport" || from.kind === "station")) lines.push(`Your car will be waiting at ${from.name}.`);
+  if (v) {
+    lines.push(joinDot(`Car: ${[v.vehicle_type, v.reg_number].filter(Boolean).join(", ")}`, v.driver_name && `Driver: ${v.driver_name}`, v.driver_phone));
+  } else {
+    lines.push("Car and driver: details will be shared before you travel.");
+  }
+  if (escort) lines.push(joinDot(`Our volunteer with you: ${personName(escort)}`, escort.phone));
+  const reach = t.show_drop && tt.drop && tt.pickup && ms(tt.drop) > ms(tt.pickup) ? tt.drop : null;
+  if (reach) {
+    // Rounded up to 5 minutes: it is an estimate for the guest, not a schedule.
+    const r = new Date(Math.ceil(ms(reach) / 300_000) * 300_000).toISOString();
+    lines.push(`${t.kind === "drop" ? "Reach" : "Arrive at"} ${to?.name ?? "destination"} by about ${fmtTime(r)}`);
+  } else if (t.travel_min != null) {
+    lines.push(`Drive about ${fmtDuration(Math.max(5, Math.round(t.travel_min / 5) * 5))}`);
+  }
+  return {
+    sort: ms(tt.pickup),
+    time: tt.pickup ? fmtTime(tt.pickup) : "",
+    timeLabel: "pickup",
+    tag: t.kind === "pickup" ? "AIRPORT PICKUP" : t.kind === "drop" ? "AIRPORT DROP" : "CAR",
+    title: `${from?.name ?? "Pickup point to be confirmed"}  to  ${to?.name ?? "destination to be confirmed"}`,
+    lines: lines.filter(Boolean),
+  };
+}
+
+function stayEntries(s: Stay, w: World, cars: Transfer[]): Entry[] {
+  const place = s.place_id ? w.byId.place.get(s.place_id) : null;
+  const name = place?.name ?? "Accommodation to be confirmed";
+  const out: Entry[] = [];
+  const details = [
+    s.room_number && `Room ${s.room_number}`,
+    place?.address,
+    place?.contact_phone && `Reception: ${place.contact_phone}`,
+  ].filter(Boolean) as string[];
+  if (s.check_in) {
+    // If our car brings them here later that day, show the check-in after the car ("on arrival").
+    const car = cars
+      .filter((t) => t.to_place_id === s.place_id && t.pickup_at && istDayKey(t.pickup_at) === istDayKey(s.check_in!))
+      .map((t) => tripTimes(t, w.settings))
+      .find((tt) => ms(tt.drop ?? tt.pickup) >= ms(s.check_in));
+    const after = car ? ms(car.drop ?? car.pickup) + 60_000 : null;
+    out.push({
+      sort: after ?? ms(s.check_in),
+      time: after ? "" : fmtTime(s.check_in),
+      timeLabel: after ? "on arrival" : "check-in",
+      tag: "CHECK-IN",
+      title: name,
+      lines: [joinDot(...details.slice(0, 1), s.check_out && `Until ${fmtDate(s.check_out)}`), ...details.slice(1)].filter(Boolean),
+    });
+  }
+  if (s.check_out) {
+    const car = cars
+      .filter((t) => t.from_place_id === s.place_id && t.pickup_at && istDayKey(t.pickup_at) === istDayKey(s.check_out!))
+      .find((t) => ms(t.pickup_at) <= ms(s.check_out));
+    const before = car ? ms(car.pickup_at) - 60_000 : null;
+    out.push({
+      sort: before ?? ms(s.check_out),
+      time: before ? "" : fmtTime(s.check_out),
+      timeLabel: before ? "before pickup" : "check-out",
+      tag: "CHECK-OUT",
+      title: name,
+      lines: [],
+    });
+  }
+  return out;
+}
+
+/** The guest's own travel plan, to send them: flights, cars and stay in time order, with the people to call. */
+export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right?: Logo } = {}, now = new Date()): ArrayBuffer {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const event = w.settings.event_name || "IEEE ANTS";
+  doc.setProperties({ title: `${event} - Travel itinerary - ${pdfText(d.full_name)}`, creator: `${event} Travel Desk` });
+
+  const flights = w.flights.filter((f) => f.dignitary_id === d.id);
+  const cars = w.transfers.filter((t) => t.dignitary_id === d.id && t.status !== "cancelled");
+  const stays = w.stays.filter((s) => s.dignitary_id === d.id && s.status !== "cancelled");
+  const entries = [
+    ...flights.map((f) => flightEntry(f, w.places)),
+    ...cars.map((t) => carEntry(t, w)),
+    ...stays.flatMap((s) => stayEntries(s, w, cars)),
+  ];
+
+  const fill = (c: RGB) => doc.setFillColor(...c);
+  const color = (c: RGB) => doc.setTextColor(...c);
+  const font = (style: "normal" | "bold", size: number) => doc.setFont("helvetica", style).setFontSize(size);
+  const text = (s: string, x: number, y: number, opts?: Parameters<jsPDF["text"]>[3]) => doc.text(pdfText(s), x, y, opts);
+
+  // ---- Header ----
+  const drawLogo = (logo: Logo | undefined, align: "left" | "right", fallback: string[]) => {
+    const boxW = 150;
+    const boxH = 46;
+    const top = 26;
+    if (logo) {
+      const p = doc.getImageProperties(logo.data);
+      const scale = Math.min(boxW / p.width, boxH / p.height);
+      const iw = p.width * scale;
+      const ih = p.height * scale;
+      const x = align === "left" ? M : PAGE_W - M - iw;
+      doc.addImage(logo.data, logo.format, x, top + (boxH - ih) / 2, iw, ih);
+    } else {
+      const x = align === "left" ? M : PAGE_W - M;
+      color(BRAND.navy);
+      font("bold", 17);
+      text(fallback[0], x, top + 24, { align });
+      color(BRAND.blue);
+      font("bold", 7.5);
+      text(fallback[1], x, top + 36, { align, charSpace: 0.4 });
+    }
+  };
+  drawLogo(logos.left, "left", ["IEEE ANTS", "ADVANCED NETWORKS AND TELECOMMUNICATIONS SYSTEMS"]);
+  drawLogo(logos.right, "right", ["IIT ROORKEE", "INDIAN INSTITUTE OF TECHNOLOGY"]);
+
+  fill(BRAND.navy);
+  doc.rect(0, 88, PAGE_W, 40, "F");
+  fill(BRAND.sky);
+  doc.rect(0, 128, PAGE_W, 3, "F");
+  color(BRAND.white);
+  font("bold", 16);
+  text("TRAVEL ITINERARY", M, 113, { charSpace: 1.5 });
+  font("normal", 8.5);
+  text(event, PAGE_W - M, 106, { align: "right" });
+  text(`Issued ${fmtDate(now.toISOString())} ${now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", year: "numeric" })}`, PAGE_W - M, 118, { align: "right" });
+
+  // ---- Guest ----
+  let y = 160;
+  color(BRAND.blue);
+  font("bold", 7.5);
+  text("PREPARED FOR", M, y, { charSpace: 1 });
+  y += 22;
+  color(BRAND.navy);
+  font("bold", 21);
+  text(d.full_name, M, y);
+  const role = [d.designation, d.organization].filter(Boolean).join(", ");
+  if (role) {
+    y += 15;
+    color(BRAND.muted);
+    font("normal", 10);
+    text(role, M, y);
+  }
+  y += 22;
+
+  // ---- Summary tiles ----
+  const firstArr = flights
+    .filter((f) => f.direction === "arrival")
+    .sort((a, b) => ms(a.scheduled_arr ?? a.estimated_arr) - ms(b.scheduled_arr ?? b.estimated_arr))[0];
+  const lastDep = flights
+    .filter((f) => f.direction === "departure")
+    .sort((a, b) => ms(b.scheduled_dep ?? b.estimated_dep) - ms(a.scheduled_dep ?? a.estimated_dep))[0];
+  const stay = [...stays].sort((a, b) => ms(a.check_in) - ms(b.check_in))[0];
+  const stayPlace = stay?.place_id ? w.byId.place.get(stay.place_id) : null;
+  const at = (iso: string | null | undefined) => (iso ? `${fmtDate(iso)}, ${fmtTime(iso)}` : "Time to be confirmed");
+  const tiles: [string, string, string][] = [
+    firstArr
+      ? ["ARRIVAL", at(firstArr.scheduled_arr ?? firstArr.estimated_arr), joinDot(firstArr.flight_number, airportName(firstArr.destination, w.places))]
+      : ["ARRIVAL", "To be confirmed", d.manage_travel ? "We will share your flight soon" : "Travelling on your own"],
+    stay
+      ? ["STAY", stayPlace?.name ?? "To be confirmed", joinDot(stay.room_number && `Room ${stay.room_number}`, stay.check_in && stay.check_out && dayRange(stay.check_in, stay.check_out))]
+      : ["STAY", "To be confirmed", d.manage_stay ? "We will share your room soon" : "Arranged on your own"],
+    lastDep
+      ? ["DEPARTURE", at(lastDep.scheduled_dep ?? lastDep.estimated_dep), joinDot(lastDep.flight_number, airportName(lastDep.origin, w.places))]
+      : ["DEPARTURE", "To be confirmed", d.manage_travel ? "We will share your flight soon" : "Travelling on your own"],
+  ];
+  const gap = 10;
+  const tileW = (PAGE_W - 2 * M - 2 * gap) / 3;
+  const tileH = 66;
+  tiles.forEach(([label, main, sub], i) => {
+    const x = M + i * (tileW + gap);
+    fill(BRAND.tint);
+    doc.roundedRect(x, y, tileW, tileH, 5, 5, "F");
+    fill(BRAND.blue);
+    doc.rect(x, y + 8, 3, tileH - 16, "F");
+    color(BRAND.blue);
+    font("bold", 7);
+    text(label, x + 13, y + 16, { charSpace: 1 });
+    color(BRAND.navy);
+    font("bold", 11);
+    text(doc.splitTextToSize(pdfText(main), tileW - 22)[0], x + 13, y + 33);
+    color(BRAND.muted);
+    font("normal", 8.5);
+    doc.text(doc.splitTextToSize(pdfText(sub), tileW - 22).slice(0, 2), x + 13, y + 47);
+  });
+  y += tileH + 30;
+
+  // ---- Page furniture for later pages ----
+  const contHeader = () => {
+    fill(BRAND.navy);
+    doc.rect(0, 0, PAGE_W, 30, "F");
+    color(BRAND.white);
+    font("bold", 9);
+    text("TRAVEL ITINERARY", M, 19, { charSpace: 1 });
+    font("normal", 8.5);
+    text(`${d.full_name}  ·  ${event}`, PAGE_W - M, 19, { align: "right" });
+    y = 60;
+  };
+  const ensure = (h: number) => {
+    if (y + h <= BOTTOM) return false;
+    doc.addPage();
+    contHeader();
+    return true;
+  };
+  const sectionTitle = (s: string) => {
+    ensure(50);
+    color(BRAND.navy);
+    font("bold", 12);
+    text(s, M, y, { charSpace: 0.8 });
+    fill(BRAND.sky);
+    doc.rect(M, y + 6, 36, 2.5, "F");
+    y += 26;
+  };
+
+  // ---- Journey ----
+  sectionTitle("YOUR JOURNEY");
+  if (!entries.length) {
+    color(BRAND.muted);
+    font("normal", 10);
+    text("Your travel and stay details will be shared here soon.", M, y);
+    y += 24;
+  }
+  const days = new Map<string, Entry[]>();
+  for (const e of entries.sort((a, b) => (Number.isNaN(a.sort) ? Infinity : a.sort) - (Number.isNaN(b.sort) ? Infinity : b.sort))) {
+    const key = Number.isNaN(e.sort) ? "zzzz" : istDayKey(new Date(e.sort));
+    if (!days.has(key)) days.set(key, []);
+    days.get(key)!.push(e);
+  }
+  for (const [key, list] of days) {
+    const measured = list.map((e) => {
+      font("bold", 10.5);
+      const title: string[] = doc.splitTextToSize(pdfText(e.title), BODY_W);
+      font("normal", 9);
+      const lines: string[] = e.lines.flatMap((l) => doc.splitTextToSize(pdfText(l), BODY_W) as string[]);
+      return { e, title, lines, h: 12 + title.length * 13 + lines.length * 12 + 14 };
+    });
+    const dayLabel = key === "zzzz" ? "Date to be confirmed" : fmtLongDate(new Date(list[0].sort).toISOString());
+    const dayBar = (label: string) => {
+      fill(BRAND.tint);
+      doc.rect(M, y - 13, PAGE_W - 2 * M, 20, "F");
+      color(BRAND.navy);
+      font("bold", 10);
+      text(label, M + 8, y + 1);
+      y += 24;
+    };
+    ensure(26 + measured[0].h);
+    dayBar(dayLabel);
+    measured.forEach(({ e, title, lines, h }, i) => {
+      if (ensure(h)) dayBar(`${dayLabel} (continued)`);
+      const top = y;
+      // Rail and dot
+      if (i < measured.length - 1) {
+        doc.setDrawColor(...BRAND.rule).setLineWidth(1.2);
+        doc.line(RAIL_X, top + 2, RAIL_X, top + h);
+      }
+      fill(BRAND.white);
+      doc.setDrawColor(...BRAND.blue).setLineWidth(1.6);
+      doc.circle(RAIL_X, top - 1, 4.2, "FD");
+      fill(BRAND.blue);
+      doc.circle(RAIL_X, top - 1, 1.8, "F");
+      // Time column
+      if (e.time) {
+        color(BRAND.navy);
+        font("bold", 12);
+        text(e.time, TIME_X, top + 3);
+        color(BRAND.muted);
+        font("normal", 7.5);
+        text(e.timeLabel, TIME_X, top + 13);
+      } else {
+        color(BRAND.navy);
+        font("bold", 8.5);
+        doc.text(doc.splitTextToSize(pdfText(e.timeLabel), RAIL_X - TIME_X - 10), TIME_X, top + 2);
+      }
+      // Body
+      color(BRAND.blue);
+      font("bold", 6.8);
+      text(e.tag, BODY_X, top - 1, { charSpace: 0.9 });
+      color(BRAND.ink);
+      font("bold", 10.5);
+      doc.text(title, BODY_X, top + 12);
+      color(BRAND.muted);
+      font("normal", 9);
+      doc.text(lines, BODY_X, top + 12 + title.length * 13);
+      y = top + h;
+    });
+    y += 6;
+  }
+
+  // ---- Contacts ----
+  type Card = { role: string; name: string; phone: string };
+  const contacts: Card[] = [];
+  const seen = new Set<string>();
+  const addPerson = (role: string, p?: Profile | null) => {
+    if (!p || seen.has(p.id)) return;
+    seen.add(p.id);
+    contacts.push({ role, name: personName(p), phone: p.phone ?? "" });
+  };
+  addPerson("YOUR LIAISON", d.liaison_id ? w.byId.profile.get(d.liaison_id) : null);
+  for (const t of cars) addPerson("VOLUNTEER WITH YOU", t.escort_id ? w.byId.profile.get(t.escort_id) : null);
+  for (const t of cars) {
+    const v = t.vehicle_id ? w.byId.vehicle.get(t.vehicle_id) : null;
+    if (v?.driver_name && !seen.has(`v${v.id}`)) {
+      seen.add(`v${v.id}`);
+      contacts.push({ role: "DRIVER", name: `${v.driver_name}${v.reg_number ? ` (${v.reg_number})` : ""}`, phone: v.driver_phone ?? "" });
+    }
+  }
+  for (const s of stays) {
+    const p = s.place_id ? w.byId.place.get(s.place_id) : null;
+    if (p?.contact_phone && !seen.has(`p${p.id}`)) {
+      seen.add(`p${p.id}`);
+      contacts.push({ role: "RECEPTION", name: p.name, phone: p.contact_phone });
+    }
+  }
+  if (contacts.length) {
+    y += 8;
+    sectionTitle("CONTACTS DURING YOUR VISIT");
+    const cw = (PAGE_W - 2 * M - gap) / 2;
+    const ch = 46;
+    contacts.forEach((c, i) => {
+      if (i % 2 === 0) ensure(ch + gap);
+      const x = M + (i % 2) * (cw + gap);
+      doc.setDrawColor(...BRAND.rule).setLineWidth(0.8);
+      fill(BRAND.white);
+      doc.roundedRect(x, y, cw, ch, 4, 4, "FD");
+      color(BRAND.blue);
+      font("bold", 6.8);
+      text(c.role, x + 12, y + 14, { charSpace: 0.9 });
+      color(BRAND.ink);
+      font("bold", 10);
+      text(doc.splitTextToSize(pdfText(c.name), cw - 24)[0], x + 12, y + 28);
+      color(BRAND.navy);
+      font("normal", 9.5);
+      text(c.phone || "-", x + 12, y + 40);
+      if (i % 2 === 1 || i === contacts.length - 1) y += ch + gap;
+    });
+  }
+
+  // ---- Good to know ----
+  const notes = [
+    "All times are Indian Standard Time (IST).",
+    "If your plans or flights change, please let your liaison know so we can update your car and room.",
+    ...(cars.some((t) => !t.vehicle_id) ? ["Car and driver details that are not shown yet will be shared before you travel."] : []),
+    ...(d.diet ? [`Dietary preference noted: ${d.diet}.`] : []),
+  ];
+  font("normal", 9);
+  const noteLines = notes.map((n) => doc.splitTextToSize(pdfText(n), PAGE_W - 2 * M - 40) as string[]);
+  const boxH = 30 + noteLines.reduce((a, l) => a + l.length * 12 + 3, 0);
+  y += 10;
+  ensure(boxH + 10);
+  fill(BRAND.tint);
+  doc.roundedRect(M, y, PAGE_W - 2 * M, boxH, 5, 5, "F");
+  color(BRAND.navy);
+  font("bold", 9.5);
+  text("Good to know", M + 14, y + 18);
+  let ny = y + 33;
+  for (const lines of noteLines) {
+    fill(BRAND.blue);
+    doc.circle(M + 18, ny - 3, 1.6, "F");
+    color(BRAND.ink);
+    font("normal", 9);
+    doc.text(lines, M + 26, ny);
+    ny += lines.length * 12 + 3;
+  }
+
+  // ---- Footer on every page ----
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(...BRAND.rule).setLineWidth(0.8);
+    doc.line(M, PAGE_H - 38, PAGE_W - M, PAGE_H - 38);
+    color(BRAND.muted);
+    font("normal", 7.5);
+    text(`${event}  ·  Travel Desk, IIT Roorkee`, M, PAGE_H - 25);
+    text(`Page ${i} of ${pages}`, PAGE_W - M, PAGE_H - 25, { align: "right" });
+  }
+  return doc.output("arraybuffer");
+}
+
+export function itineraryFileName(d: Dignitary) {
+  const slug = pdfText(d.full_name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `itinerary-${slug || "guest"}.pdf`;
+}

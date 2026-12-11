@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The itinerary PDF reads its header logos from disk at request time.
+  outputFileTracingIncludes: {
+    "/api/itinerary/*": ["./src/assets/logos/**/*"],
+  },
   // Every page here is private and per-user, so the classic dynamic rendering model is used
   // (no Cache Components / partial prerendering).
   experimental: {
