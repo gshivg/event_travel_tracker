@@ -157,6 +157,7 @@ Run each new file **once** in Supabase → SQL Editor (they are safe to run twic
 | `004_group_trips_reminders.sql` | **In-charges** on the Vehicles page (group bus trips, e.g. banquet / Ganga Aarti, with who is responsible) and **Reminders** with tagging and sidebar alerts. |
 | `005_times_tasks_calendar.sql` | Per-trip **Relevant** tick-boxes for pickup / drop / driver-leaves times (driver-leaves hidden by default). Group-trip and e-buggy in-charges get **tasks automatically**. Personal **calendar links**. Run after 003 and 004. |
 | `006_events.sql` | **Events** section (Ganga Aarti visit, banquet, …): venue, meeting point, linked buses and a note for guests. Events can be ticked into a guest's **itinerary PDF**. Run after 004. |
+| `007_cab_vendors.sql` | **Cab vendors** on the Road transfers page: agency, contact person, phones. Each trip and each car can be linked to a vendor; the vendor shows next to the driver. Turns any old free-text vendor on cars into vendor records. |
 
 A fresh install only needs `schema.sql`, which already includes every migration.
 

@@ -91,8 +91,8 @@ describe("clash detection", () => {
   });
   const world = (transfers: Transfer[], groupTrips: GroupTrip[] = []): World => ({
     dignitaries: [], stays: [], flights: [], transfers, vehicles: [{ id: "v1", reg_number: "UK08", vehicle_type: null, capacity: null, driver_name: "R", driver_phone: "1", vendor: null, notes: null, active: true }],
-    places: [], profiles: [], tasks: [], groupTrips, groupTripsReady: true, events: [], eventsReady: true, settings: S,
-    byId: { dignitary: new Map(), place: new Map(), vehicle: new Map([["v1", { id: "v1", reg_number: "UK08" } as never]]), profile: new Map(), flight: new Map() },
+    places: [], profiles: [], tasks: [], groupTrips, groupTripsReady: true, events: [], eventsReady: true, vendors: [], vendorsReady: true, settings: S,
+    byId: { dignitary: new Map(), place: new Map(), vehicle: new Map([["v1", { id: "v1", reg_number: "UK08" } as never]]), profile: new Map(), flight: new Map(), vendor: new Map() },
   });
   const future = Date.parse("2026-12-20T00:00:00Z");
   test("same car, overlapping trips → critical", () => {
@@ -150,8 +150,8 @@ describe("team-arranged vs self-arranged attendees", () => {
   const person = (id: string, manage_travel: boolean, manage_stay: boolean) =>
     ({ id, full_name: id, designation: null, organization: null, category: null, diet: null, accessibility: null, protocol_notes: null, notes: null, liaison_id: null, manage_travel, manage_stay, created_at: "" });
   const w = (people: ReturnType<typeof person>[], flights: Flight[]): World => ({
-    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], groupTrips: [], groupTripsReady: true, events: [], eventsReady: true, settings: S,
-    byId: { dignitary: new Map(people.map((p) => [p.id, p])), place: new Map(), vehicle: new Map(), profile: new Map(), flight: new Map(flights.map((f) => [f.id, f])) },
+    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], groupTrips: [], groupTripsReady: true, events: [], eventsReady: true, vendors: [], vendorsReady: true, settings: S,
+    byId: { dignitary: new Map(people.map((p) => [p.id, p])), place: new Map(), vehicle: new Map(), profile: new Map(), flight: new Map(flights.map((f) => [f.id, f])), vendor: new Map() },
   });
   const now = Date.parse("2026-12-10T00:00:00Z");
   test("no 'car'/'room' warnings for someone arranging everything themselves", () => {
@@ -307,5 +307,55 @@ describe("events", () => {
     expect(duringVisit("2026-12-16T12:30:00.000Z", from, to)).toBe(false);
     expect(duringVisit("2026-12-20T12:30:00.000Z", null, null)).toBe(true);
     expect(duringVisit(null, from, to)).toBe(true);
+  });
+});
+
+import { carVendorName, tripVendor, vendorMessage, vendorTrips } from "../src/lib/vendors";
+import type { CabVendor, Vehicle } from "../src/lib/types";
+
+describe("cab vendors", () => {
+  const agency: CabVendor = { id: "c1", name: "Test Cabs", contact_name: "Manager", phone: "9000000000", alt_phone: null, email: null, notes: null };
+  const other: CabVendor = { ...agency, id: "c2", name: "Other Cabs" };
+  const car = (p: Partial<Vehicle>): Vehicle => ({ id: "v1", reg_number: "UK08", vehicle_type: null, capacity: null, driver_name: "R", driver_phone: "1", vendor: null, vendor_id: null, notes: null, active: true, ...p });
+  const trip = (p: Partial<Transfer>): Transfer => ({
+    id: "t", dignitary_id: "d1", flight_id: null, kind: "pickup", from_place_id: null, to_place_id: null,
+    pickup_at: "2026-12-18T05:00:00Z", dispatch_at: null, reach_by: null, travel_min: 30, distance_km: 10, auto_schedule: true,
+    vehicle_id: null, vendor_id: null, escort_id: null, status: "planned", notes: null, show_pickup: true, show_drop: true, show_dispatch: false, ...p,
+  });
+  const world = (transfers: Transfer[], vehicles: Vehicle[]) =>
+    ({
+      transfers, vehicles, vendors: [agency, other], settings: S,
+      byId: { dignitary: new Map([["d1", { id: "d1", full_name: "Guest One" }]]), place: new Map(), flight: new Map(), profile: new Map(), vehicle: new Map(vehicles.map((v) => [v.id, v])), vendor: new Map([agency, other].map((c) => [c.id, c])) },
+    }) as unknown as World;
+
+  test("the trip's own vendor wins; otherwise the car's vendor", () => {
+    const w = world([], [car({ vendor_id: "c2" })]);
+    expect(tripVendor(trip({ vendor_id: "c1", vehicle_id: "v1" }), w)?.name).toBe("Test Cabs");
+    expect(tripVendor(trip({ vehicle_id: "v1" }), w)?.name).toBe("Other Cabs");
+    expect(tripVendor(trip({}), w)).toBeNull();
+  });
+
+  test("old free-text vendor on a car still shows", () => {
+    const w = world([], []);
+    expect(carVendorName(car({ vendor: "Typed Agency" }), w)).toBe("Typed Agency");
+    expect(carVendorName(car({ vendor: "Typed Agency", vendor_id: "c1" }), w)).toBe("Test Cabs");
+  });
+
+  test("vendor's trip list and WhatsApp message flag trips still needing a car", () => {
+    const w = world(
+      [
+        trip({ id: "a", vendor_id: "c1", pickup_at: "2026-12-18T06:00:00Z" }),
+        trip({ id: "b", vehicle_id: "v1", pickup_at: "2026-12-18T04:00:00Z" }),
+        trip({ id: "x", vendor_id: "c1", status: "cancelled" }),
+        trip({ id: "y", vendor_id: "c2" }),
+      ],
+      [car({ vendor_id: "c1" })],
+    );
+    expect(vendorTrips(agency, w).map((t) => t.id)).toEqual(["b", "a"]);
+    const msg = vendorMessage(agency, w, Date.parse("2026-12-17T00:00:00Z"));
+    expect(msg).toContain("Test Cabs");
+    expect(msg).toContain("Car: UK08, R, 1");
+    expect(msg).toContain("please confirm");
+    expect(msg.match(/Guest One/g)?.length).toBe(2);
   });
 });

@@ -113,9 +113,21 @@ export interface Vehicle {
   capacity: number | null;
   driver_name: string | null;
   driver_phone: string | null;
+  /** Old free-text vendor, kept for data entered before migration 007. */
   vendor: string | null;
+  vendor_id?: string | null;
   notes: string | null;
   active: boolean;
+}
+
+export interface CabVendor {
+  id: string;
+  name: string;
+  contact_name: string | null;
+  phone: string | null;
+  alt_phone: string | null;
+  email: string | null;
+  notes: string | null;
 }
 
 export interface Transfer {
@@ -136,6 +148,8 @@ export interface Transfer {
   show_drop: boolean;
   show_dispatch: boolean;
   vehicle_id: string | null;
+  /** Cab vendor the trip is booked with (migration 007). */
+  vendor_id?: string | null;
   escort_id: string | null;
   status: TransferStatus;
   notes: string | null;

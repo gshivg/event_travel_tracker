@@ -1,8 +1,9 @@
 import { ActionForm, type FormState } from "@/components/forms";
-import { Field, FormGrid, Input, Textarea } from "@/components/ui";
-import type { Vehicle } from "@/lib/types";
+import { Field, FormGrid, Input, Select, Textarea } from "@/components/ui";
+import type { CabVendor, Vehicle } from "@/lib/types";
 
-export function VehicleForm({ action, v }: { action: (s: FormState, fd: FormData) => Promise<FormState>; v?: Vehicle }) {
+/** `vendors` is null until migration 007 is run; the old free-text vendor box is shown until then. */
+export function VehicleForm({ action, v, vendors }: { action: (s: FormState, fd: FormData) => Promise<FormState>; v?: Vehicle; vendors: CabVendor[] | null }) {
   return (
     <ActionForm action={action} submitLabel={v ? "Save changes" : "Add vehicle"}>
       <FormGrid>
@@ -26,9 +27,22 @@ export function VehicleForm({ action, v }: { action: (s: FormState, fd: FormData
         <Field label="Seats">
           <Input name="capacity" type="number" min={1} defaultValue={v?.capacity ?? ""} />
         </Field>
-        <Field label="Vendor / travel agency">
-          <Input name="vendor" defaultValue={v?.vendor ?? ""} />
-        </Field>
+        {vendors ? (
+          <Field label="Cab vendor" hint={!v?.vendor_id && v?.vendor ? `Was typed as “${v.vendor}”` : "Add vendors on the Road transfers page"}>
+            <Select name="vendor_id" defaultValue={v?.vendor_id ?? ""}>
+              <option value="">None / own car</option>
+              {vendors.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <Field label="Vendor / travel agency">
+            <Input name="vendor" defaultValue={v?.vendor ?? ""} />
+          </Field>
+        )}
       </FormGrid>
       <Field label="Notes">
         <Textarea name="notes" defaultValue={v?.notes ?? ""} />

@@ -37,6 +37,8 @@ export async function saveTransfer(id: string | null, _: FormState, fd: FormData
     show_pickup: bool(fd, "show_pickup"),
     show_drop: bool(fd, "show_drop"),
     show_dispatch: bool(fd, "show_dispatch"),
+    // Only sent once migration 007 has added the column (the form hides the field before that).
+    ...(fd.has("vendor_id") ? { vendor_id: str(fd, "vendor_id") } : {}),
   };
   if (!base.dignitary_id) return { error: "Choose a dignitary." };
   if (!base.from_place_id || !base.to_place_id) return { error: "Choose both the From and To places." };

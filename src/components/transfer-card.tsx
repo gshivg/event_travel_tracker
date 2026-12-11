@@ -13,6 +13,7 @@ import { fixTransferForFlight, setTransferStatus, swapTransferRoute } from "@/ap
 import { transferLooksReversed } from "@/lib/route-check";
 import { driverMessage } from "@/lib/messages";
 import { kindForFlight, tripTimes } from "@/lib/schedule";
+import { tripVendor } from "@/lib/vendors";
 
 export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transfer; world: World; canEdit: boolean; showDate?: boolean }) {
   const d = world.byId.dignitary.get(t.dignitary_id);
@@ -20,6 +21,7 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
   const to = t.to_place_id ? world.byId.place.get(t.to_place_id) : null;
   const v = t.vehicle_id ? world.byId.vehicle.get(t.vehicle_id) : null;
   const esc = t.escort_id ? world.byId.profile.get(t.escort_id) : null;
+  const vendor = tripVendor(t, world);
   const f = t.flight_id ? world.byId.flight.get(t.flight_id) : null;
   const now = nowMs();
   const times = tripTimes(t, world.settings);
@@ -107,7 +109,16 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
             <Contact phone={v.driver_phone} name={v.driver_name} message={driverMessage(t, world)} />
           </div>
         ) : (
-          <span className="text-sm text-danger">No vehicle assigned</span>
+          <span className={cx("text-sm", vendor ? "text-warn" : "text-danger")}>{vendor ? `Car and driver awaited from ${vendor.name}` : "No vehicle assigned"}</span>
+        )}
+        {vendor && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">Vendor:</span>
+            <Link href={`/transfers/vendors/${vendor.id}`} className="hover:underline">
+              {vendor.name}
+            </Link>
+            <Contact phone={vendor.phone} name={vendor.contact_name} />
+          </div>
         )}
         {esc && (
           <div className="text-sm">

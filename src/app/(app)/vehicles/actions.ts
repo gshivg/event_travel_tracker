@@ -16,9 +16,10 @@ export async function saveVehicle(id: string | null, _: FormState, fd: FormData)
     capacity: num(fd, "capacity"),
     driver_name: str(fd, "driver_name"),
     driver_phone: str(fd, "driver_phone"),
-    vendor: str(fd, "vendor"),
     notes: str(fd, "notes"),
     active: bool(fd, "active"),
+    // After migration 007 the form picks a vendor record; before it, the vendor is typed.
+    ...(fd.has("vendor_id") ? { vendor_id: str(fd, "vendor_id"), vendor: null } : { vendor: str(fd, "vendor") }),
   };
   if (!row.reg_number) return { error: "Vehicle number is required." };
   const res = id

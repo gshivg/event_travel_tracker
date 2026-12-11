@@ -157,6 +157,19 @@ export function TransferForm({
                 ))}
             </Select>
           </Field>
+          {world.vendorsReady && (
+            <Field label="Cab vendor" hint="Who the trip is booked with. Left empty, the car's vendor is used.">
+              <Select name="vendor_id" defaultValue={v.vendor_id ?? ""}>
+                <option value="">{world.vendors.length ? "Same as the car / none" : "No vendors yet (add them on Road transfers)"}</option>
+                {world.vendors.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.contact_name ? ` · ${c.contact_name}` : ""}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label="Escort volunteer">
             <Select name="escort_id" defaultValue={v.escort_id ?? ""}>
               <option value="">None</option>

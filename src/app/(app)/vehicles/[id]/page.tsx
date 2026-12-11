@@ -27,7 +27,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
           </>
         }
       />
-      <VehicleForm action={saveVehicle.bind(null, v.id)} v={v} />
+      <VehicleForm action={saveVehicle.bind(null, v.id)} v={v} vendors={world.vendorsReady ? world.vendors : null} />
     </div>
   );
 }

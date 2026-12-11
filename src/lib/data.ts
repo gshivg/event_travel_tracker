@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { getSupabase } from "./auth";
 import { DEFAULT_SETTINGS } from "./schedule";
-import type { Buggy, BuggyRoute, Dignitary, EventItem, Flight, GroupTrip, Reminder, Place, Profile, Settings, Stay, Task, Transfer, Vehicle } from "./types";
+import type { Buggy, BuggyRoute, CabVendor, Dignitary, EventItem, Flight, GroupTrip, Reminder, Place, Profile, Settings, Stay, Task, Transfer, Vehicle } from "./types";
 
 export interface World {
   dignitaries: Dignitary[];
@@ -19,6 +19,9 @@ export interface World {
   events: EventItem[];
   /** False until migration 006 (events) has been run. */
   eventsReady: boolean;
+  vendors: CabVendor[];
+  /** False until migration 007 (cab vendors) has been run. */
+  vendorsReady: boolean;
   settings: Settings;
   byId: {
     dignitary: Map<string, Dignitary>;
@@ -26,6 +29,7 @@ export interface World {
     vehicle: Map<string, Vehicle>;
     profile: Map<string, Profile>;
     flight: Map<string, Flight>;
+    vendor: Map<string, CabVendor>;
   };
 }
 
@@ -34,7 +38,7 @@ const index = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [
 /** The whole event fits comfortably in memory (≈50 guests), so pages load everything once per request. */
 export const loadWorld = cache(async (): Promise<World> => {
   const supabase = await getSupabase();
-  const [d, s, f, t, v, p, pr, tk, st, gt, ev] = await Promise.all([
+  const [d, s, f, t, v, p, pr, tk, st, gt, ev, cv] = await Promise.all([
     supabase.from("dignitaries").select("*").order("full_name"),
     supabase.from("stays").select("*").order("check_in", { nullsFirst: false }),
     supabase.from("flights").select("*").order("scheduled_arr", { nullsFirst: false }),
@@ -46,6 +50,7 @@ export const loadWorld = cache(async (): Promise<World> => {
     supabase.from("app_settings").select("*").eq("id", 1).maybeSingle(),
     supabase.from("group_trips").select("*").order("starts_at", { nullsFirst: false }),
     supabase.from("events").select("*").order("starts_at", { nullsFirst: false }),
+    supabase.from("cab_vendors").select("*").order("name"),
   ]);
   const world = {
     dignitaries: (d.data ?? []) as Dignitary[],
@@ -60,6 +65,8 @@ export const loadWorld = cache(async (): Promise<World> => {
     groupTripsReady: !gt.error,
     events: (ev.data ?? []) as EventItem[],
     eventsReady: !ev.error,
+    vendors: (cv.data ?? []) as CabVendor[],
+    vendorsReady: !cv.error,
     settings: { ...DEFAULT_SETTINGS, ...((st.data as Partial<Settings>) ?? {}) },
   };
   return {
@@ -70,6 +77,7 @@ export const loadWorld = cache(async (): Promise<World> => {
       vehicle: index(world.vehicles),
       profile: index(world.profiles),
       flight: index(world.flights),
+      vendor: index(world.vendors),
     },
   };
 });

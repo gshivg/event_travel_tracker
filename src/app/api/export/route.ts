@@ -4,6 +4,7 @@ import { getMe, getSupabase } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { fmtDate, fmtTime, istDayKey } from "@/lib/time";
 import { tripTimes } from "@/lib/schedule";
+import { carVendorName, tripVendor, vendorTrips } from "@/lib/vendors";
 import { LABELS, type DignitaryContact } from "@/lib/types";
 
 const when = (iso: string | null) => (iso ? `${istDayKey(iso)} ${fmtTime(iso)}` : "");
@@ -71,20 +72,28 @@ export async function GET(request: NextRequest) {
     addSheet(
       wb,
       "Transfers",
-      ["Date", "Pickup", "Drop", "Driver leaves", "Guest", "Type", "From", "To", "Vehicle", "Driver", "Driver phone", "Escort", "Escort phone", "Drive (min)", "Km", "Status", "Notes"],
+      ["Date", "Pickup", "Drop", "Driver leaves", "Guest", "Type", "From", "To", "Vehicle", "Driver", "Driver phone", "Cab vendor", "Vendor contact", "Vendor phone", "Escort", "Escort phone", "Drive (min)", "Km", "Status", "Notes"],
       world.transfers.map((t) => {
         const v = t.vehicle_id ? world.byId.vehicle.get(t.vehicle_id) : null;
+        const c = tripVendor(t, world);
         const e = t.escort_id ? world.byId.profile.get(t.escort_id) : null;
         const tt = tripTimes(t, world.settings);
-        return [fmtDate(tt.main), t.show_pickup ? fmtTime(tt.pickup) : "", t.show_drop ? fmtTime(tt.drop) : "", t.show_dispatch ? fmtTime(tt.dispatch) : "", g(t.dignitary_id), LABELS.transferKind[t.kind], pl(t.from_place_id), pl(t.to_place_id), v?.reg_number, v?.driver_name, v?.driver_phone, e ? personName(e) : "", e?.phone, t.travel_min, t.distance_km, LABELS.transferStatus[t.status], t.notes];
+        return [fmtDate(tt.main), t.show_pickup ? fmtTime(tt.pickup) : "", t.show_drop ? fmtTime(tt.drop) : "", t.show_dispatch ? fmtTime(tt.dispatch) : "", g(t.dignitary_id), LABELS.transferKind[t.kind], pl(t.from_place_id), pl(t.to_place_id), v?.reg_number, v?.driver_name, v?.driver_phone, c?.name, c?.contact_name, c?.phone, e ? personName(e) : "", e?.phone, t.travel_min, t.distance_km, LABELS.transferStatus[t.status], t.notes];
       }),
     );
     addSheet(
       wb,
       "Vehicles",
       ["Vehicle number", "Type", "Seats", "Driver name", "Driver phone", "Vendor", "Active", "Notes"],
-      world.vehicles.map((v) => [v.reg_number, v.vehicle_type, v.capacity, v.driver_name, v.driver_phone, v.vendor, v.active ? "yes" : "no", v.notes]),
+      world.vehicles.map((v) => [v.reg_number, v.vehicle_type, v.capacity, v.driver_name, v.driver_phone, carVendorName(v, world), v.active ? "yes" : "no", v.notes]),
     );
+    if (world.vendors.length)
+      addSheet(
+        wb,
+        "Cab vendors",
+        ["Vendor", "Contact person", "Phone", "Other phone", "Email", "Trips", "Notes"],
+        world.vendors.map((c) => [c.name, c.contact_name, c.phone, c.alt_phone, c.email, vendorTrips(c, world).length, c.notes]),
+      );
     addSheet(
       wb,
       "Group trips",

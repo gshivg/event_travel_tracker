@@ -4,6 +4,7 @@ import { eventMeet, eventTime } from "./events";
 import { personName } from "./people";
 import { PdfReport } from "./pdf";
 import { tripTimes } from "./schedule";
+import { carVendorName, tripVendor, vendorLine, vendorTrips } from "./vendors";
 import { fmtDate, fmtDateTime, fmtLongDate, fmtTime, istDayKey } from "./time";
 import { LABELS, type Buggy, type BuggyRoute, type DignitaryContact, type Profile, type Transfer } from "./types";
 
@@ -66,6 +67,7 @@ function transferRows(w: World, list: Transfer[], h: ReturnType<typeof helpers>,
     const tt = tripTimes(t, w.settings);
     const f = t.flight_id ? w.byId.flight.get(t.flight_id) : null;
     const v = t.vehicle_id ? w.byId.vehicle.get(t.vehicle_id) : null;
+    const vendor = tripVendor(t, w);
     const flight = f
       ? join(
           f.flight_number,
@@ -83,7 +85,7 @@ function transferRows(w: World, list: Transfer[], h: ReturnType<typeof helpers>,
       LABELS.transferKind[t.kind],
       flight,
       `${h.place(t.from_place_id)} -> ${h.place(t.to_place_id)}${t.notes ? `\nNote: ${t.notes}` : ""}`,
-      ...(withVehicle ? [v ? join(v.reg_number, v.driver_name, v.driver_phone) : "NOT ASSIGNED"] : []),
+      ...(withVehicle ? [[v ? join(v.reg_number, v.driver_name, v.driver_phone) : vendor ? "CAR AWAITED" : "NOT ASSIGNED", vendor && `Vendor: ${vendorLine(vendor)}`].filter(Boolean).join("\n")] : []),
       t.escort_id ? h.personWithPhone(w.byId.profile.get(t.escort_id)) : "",
       LABELS.transferStatus[t.status],
     ];
@@ -135,6 +137,16 @@ export function sectionPdf(
       }
       if (!live.length) pdf.note("No road transfers yet.");
       if (w.groupTrips.length) groupTripTable(pdf, w, h);
+      if (w.vendors.length) {
+        pdf.heading("Cab vendors");
+        pdf.table(
+          ["Vendor", "Contact person", "Phone", "Other phone", "Email", "Trips", "Waiting for a car", "Notes"],
+          w.vendors.map((c) => {
+            const trips = vendorTrips(c, w);
+            return [c.name, c.contact_name, c.phone, c.alt_phone, c.email, trips.length, trips.filter((t) => !t.vehicle_id && t.status === "planned").length || "", c.notes];
+          }),
+        );
+      }
       return pdf;
     }
 
@@ -244,7 +256,7 @@ export function sectionPdf(
           v.capacity,
           v.driver_name,
           v.driver_phone,
-          v.vendor,
+          carVendorName(v, w),
           w.transfers.filter((t) => t.vehicle_id === v.id && t.status !== "cancelled").length + w.groupTrips.filter((g) => g.status !== "cancelled" && g.vehicle_ids.includes(v.id)).length,
           v.notes,
         ]),

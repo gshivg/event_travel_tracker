@@ -92,7 +92,13 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
     const who = name(t.dignitary_id);
     // 4. No vehicle / driver
     if (!t.vehicle_id) {
-      out.push({ level: "warning", title: `No vehicle assigned`, detail: `${who} · ${t.kind} ${fmtDateTime(t.pickup_at)}`, href: `/transfers/${t.id}` });
+      const c = t.vendor_id ? w.byId.vendor.get(t.vendor_id) : null;
+      out.push({
+        level: "warning",
+        title: c ? `Car not confirmed by ${c.name}` : `No vehicle assigned`,
+        detail: `${who} · ${t.kind} ${fmtDateTime(t.pickup_at)}${c ? ` · ask ${[c.contact_name, c.phone].filter(Boolean).join(" ") || "the vendor"} for the car and driver` : ""}`,
+        href: `/transfers/${t.id}`,
+      });
     } else {
       const v = w.byId.vehicle.get(t.vehicle_id);
       if (v && !v.driver_phone) out.push({ level: "info", title: `Driver phone missing for ${v.reg_number}`, detail: who, href: `/vehicles/${v.id}` });

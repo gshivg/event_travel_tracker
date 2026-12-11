@@ -3,6 +3,7 @@ import { personName } from "@/lib/data";
 import { fmtDate, fmtTime } from "@/lib/time";
 import { LABELS, type Transfer } from "@/lib/types";
 import { tripTimes } from "@/lib/schedule";
+import { tripVendor, vendorLine } from "@/lib/vendors";
 
 /** Plain, print-friendly list of trips. */
 export function TripTable({ trips, world, show }: { trips: Transfer[]; world: World; show: "driver" | "escort" }) {
@@ -28,6 +29,7 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
           const f = t.flight_id ? world.byId.flight.get(t.flight_id) : null;
           const v = t.vehicle_id ? world.byId.vehicle.get(t.vehicle_id) : null;
           const e = t.escort_id ? world.byId.profile.get(t.escort_id) : null;
+          const vendor = tripVendor(t, world);
           const from = t.from_place_id ? world.byId.place.get(t.from_place_id) : null;
           const to = t.to_place_id ? world.byId.place.get(t.to_place_id) : null;
           const tt = tripTimes(t, world.settings);
@@ -67,6 +69,12 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
                     <div className="text-xs">
                       {v.driver_name} <span className="tabular-nums">{v.driver_phone}</span>
                     </div>
+                    {vendor && <div className="text-xs text-muted">{vendorLine(vendor)}</div>}
+                  </>
+                ) : vendor ? (
+                  <>
+                    car awaited
+                    <div className="text-xs text-muted">{vendorLine(vendor)}</div>
                   </>
                 ) : (
                   "not assigned"
