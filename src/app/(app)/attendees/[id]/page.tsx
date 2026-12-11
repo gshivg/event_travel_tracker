@@ -2,7 +2,11 @@ import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { getSupabase, isManager, requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
-import { Badge, Card, CardHeader, Empty, KV, LinkButton, PageHeader, PdfButton } from "@/components/ui";
+import { Badge, Card, CardHeader, Empty, KV, LinkButton, PageHeader } from "@/components/ui";
+import { ItineraryMenu } from "@/components/itinerary-menu";
+import { duringVisit, eventTime } from "@/lib/events";
+import { flightTime } from "@/lib/schedule";
+import { fmtDateTime } from "@/lib/time";
 import { ConfirmButton } from "@/components/forms";
 import { Contact } from "@/components/contact";
 import { FlightRow, StayRow, TaskRow } from "@/components/rows";
@@ -25,6 +29,17 @@ export default async function AttendeePage({ params }: PageProps<"/attendees/[id
   const flights = world.flights.filter((f) => f.dignitary_id === id);
   const transfers = world.transfers.filter((t) => t.dignitary_id === id);
   const tasks = world.tasks.filter((t) => t.dignitary_id === id);
+  // Their visit, from the first arrival (or check-in) to the last departure (or check-out).
+  const times = (xs: (string | null)[]) => xs.filter((x): x is string => !!x).sort();
+  const visitFrom = times([...flights.filter((f) => f.direction === "arrival").map((f) => flightTime(f, "arr")), ...stays.map((s) => s.check_in)])[0];
+  const visitTo = times([...flights.filter((f) => f.direction === "departure").map((f) => flightTime(f, "dep")), ...stays.map((s) => s.check_out)]).at(-1);
+  const eventOptions = [...world.events]
+    .map((e) => ({ e, at: eventTime(e, world.groupTrips) }))
+    .sort((a, b) => (a.at ?? "9999").localeCompare(b.at ?? "9999"))
+    .map(({ e, at }) => {
+      const inside = duringVisit(at, visitFrom, visitTo);
+      return { id: e.id, title: e.title, when: at ? fmtDateTime(at) : "No date yet", preset: e.for_all && inside, outside: !inside };
+    });
   const add = (href: string) =>
     manager ? (
       <LinkButton href={href} size="sm" variant="ghost">
@@ -39,7 +54,7 @@ export default async function AttendeePage({ params }: PageProps<"/attendees/[id
         sub={[d.designation, d.organization].filter(Boolean).join(", ")}
         actions={
           <>
-            <PdfButton href={`/api/itinerary/${d.id}`} label="Itinerary PDF" title="Download this guest's itinerary (flights, cars, stay) to email them" />
+            <ItineraryMenu dignitaryId={d.id} events={eventOptions} ready={world.eventsReady} />
             {manager && (
               <ConfirmButton action={deleteDignitary.bind(null, d.id)} message={`Delete ${d.full_name} and all their stays, flights and transfers?`} size="sm">
                 Delete

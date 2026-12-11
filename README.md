@@ -156,6 +156,7 @@ Run each new file **once** in Supabase → SQL Editor (they are safe to run twic
 | `003_buggies.sql` | E-buggies tab: campus buggies, their routes on a map, live location from the drivers' phones. Adds place types *Hostel / Bhawan* and *Hall / venue*. |
 | `004_group_trips_reminders.sql` | **In-charges** on the Vehicles page (group bus trips, e.g. banquet / Ganga Aarti, with who is responsible) and **Reminders** with tagging and sidebar alerts. |
 | `005_times_tasks_calendar.sql` | Per-trip **Relevant** tick-boxes for pickup / drop / driver-leaves times (driver-leaves hidden by default). Group-trip and e-buggy in-charges get **tasks automatically**. Personal **calendar links**. Run after 003 and 004. |
+| `006_events.sql` | **Events** section (Ganga Aarti visit, banquet, …): venue, meeting point, linked buses and a note for guests. Events can be ticked into a guest's **itinerary PDF**. Run after 004. |
 
 A fresh install only needs `schema.sql`, which already includes every migration.
 

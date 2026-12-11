@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { getSupabase } from "./auth";
 import { DEFAULT_SETTINGS } from "./schedule";
-import type { Buggy, BuggyRoute, Dignitary, Flight, GroupTrip, Reminder, Place, Profile, Settings, Stay, Task, Transfer, Vehicle } from "./types";
+import type { Buggy, BuggyRoute, Dignitary, EventItem, Flight, GroupTrip, Reminder, Place, Profile, Settings, Stay, Task, Transfer, Vehicle } from "./types";
 
 export interface World {
   dignitaries: Dignitary[];
@@ -16,6 +16,9 @@ export interface World {
   groupTrips: GroupTrip[];
   /** False until migration 004 (group trips) has been run. */
   groupTripsReady: boolean;
+  events: EventItem[];
+  /** False until migration 006 (events) has been run. */
+  eventsReady: boolean;
   settings: Settings;
   byId: {
     dignitary: Map<string, Dignitary>;
@@ -31,7 +34,7 @@ const index = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [
 /** The whole event fits comfortably in memory (≈50 guests), so pages load everything once per request. */
 export const loadWorld = cache(async (): Promise<World> => {
   const supabase = await getSupabase();
-  const [d, s, f, t, v, p, pr, tk, st, gt] = await Promise.all([
+  const [d, s, f, t, v, p, pr, tk, st, gt, ev] = await Promise.all([
     supabase.from("dignitaries").select("*").order("full_name"),
     supabase.from("stays").select("*").order("check_in", { nullsFirst: false }),
     supabase.from("flights").select("*").order("scheduled_arr", { nullsFirst: false }),
@@ -42,6 +45,7 @@ export const loadWorld = cache(async (): Promise<World> => {
     supabase.from("tasks").select("*").order("due_at", { nullsFirst: false }),
     supabase.from("app_settings").select("*").eq("id", 1).maybeSingle(),
     supabase.from("group_trips").select("*").order("starts_at", { nullsFirst: false }),
+    supabase.from("events").select("*").order("starts_at", { nullsFirst: false }),
   ]);
   const world = {
     dignitaries: (d.data ?? []) as Dignitary[],
@@ -54,6 +58,8 @@ export const loadWorld = cache(async (): Promise<World> => {
     tasks: (tk.data ?? []) as Task[],
     groupTrips: ((gt.data ?? []) as GroupTrip[]).map((g) => ({ ...g, other_incharges: Array.isArray(g.other_incharges) ? g.other_incharges : [] })),
     groupTripsReady: !gt.error,
+    events: (ev.data ?? []) as EventItem[],
+    eventsReady: !ev.error,
     settings: { ...DEFAULT_SETTINGS, ...((st.data as Partial<Settings>) ?? {}) },
   };
   return {

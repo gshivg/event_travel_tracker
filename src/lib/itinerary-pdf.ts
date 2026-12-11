@@ -6,7 +6,8 @@ import { pdfText } from "./pdf";
 import { personName } from "./people";
 import { tripTimes } from "./schedule";
 import { fmtDate, fmtDuration, fmtLongDate, fmtTime, istDayKey } from "./time";
-import type { Dignitary, Flight, Place, Profile, Stay, Transfer } from "./types";
+import { eventMeet } from "./events";
+import type { Dignitary, EventItem, Flight, Place, Profile, Stay, Transfer } from "./types";
 
 type RGB = [number, number, number];
 
@@ -161,8 +162,31 @@ function stayEntries(s: Stay, w: World, cars: Transfer[]): Entry[] {
   return out;
 }
 
+function eventEntry(e: EventItem, w: World): Entry {
+  const meet = eventMeet(e, w.groupTrips);
+  const venue = e.place_id ? w.byId.place.get(e.place_id) : null;
+  const meetPlace = meet.placeId ? w.byId.place.get(meet.placeId) : null;
+  const key = meet.at ?? e.starts_at;
+  const lines = [
+    venue && joinDot(`Venue: ${venue.name}`, venue.address && !venue.name.includes(venue.address) && venue.address),
+    meet.at && e.starts_at && meet.at !== e.starts_at && `Meet ${meetPlace ? `at ${meetPlace.name} ` : ""}by ${fmtTime(meet.at)}`,
+    !meet.at && meetPlace && `Meeting point: ${meetPlace.name}`,
+    meet.trip && `Transport: bus${meetPlace ? ` from ${meetPlace.name}` : ""}${meet.trip.return_at ? `, returning at about ${fmtTime(meet.trip.return_at)}` : ""}`,
+    joinDot(e.starts_at && `Starts ${fmtTime(e.starts_at)}`, e.ends_at && `Ends about ${fmtTime(e.ends_at)}`),
+    ...(e.guest_note ?? "").split("\n").map((l) => l.trim()),
+  ];
+  return {
+    sort: ms(key),
+    time: key ? fmtTime(key) : "",
+    timeLabel: meet.at && meet.at !== e.starts_at ? "meet" : "starts",
+    tag: "EVENT",
+    title: e.title,
+    lines: lines.filter((l): l is string => !!l),
+  };
+}
+
 /** The guest's own travel plan, to send them: flights, cars and stay in time order, with the people to call. */
-export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right?: Logo } = {}, now = new Date()): ArrayBuffer {
+export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right?: Logo } = {}, now = new Date(), eventIds: string[] = []): ArrayBuffer {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const event = w.settings.event_name || "IEEE ANTS";
   doc.setProperties({ title: `${event} - Travel itinerary - ${pdfText(d.full_name)}`, creator: `${event} Travel Desk` });
@@ -174,6 +198,7 @@ export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right
     ...flights.map((f) => flightEntry(f, w.places)),
     ...cars.map((t) => carEntry(t, w)),
     ...stays.flatMap((s) => stayEntries(s, w, cars)),
+    ...w.events.filter((e) => eventIds.includes(e.id)).map((e) => eventEntry(e, w)),
   ];
 
   const fill = (c: RGB) => doc.setFillColor(...c);

@@ -23,6 +23,7 @@ import {
   Users,
   CalendarClock,
   X,
+  PartyPopper,
 } from "lucide-react";
 import { cx } from "./ui";
 import type { Role } from "@/lib/types";
@@ -48,6 +49,7 @@ const groups: { title?: string; items: Item[] }[] = [
       { href: "/transfers", label: "Road transfers", icon: Car },
       { href: "/vehicles", label: "Vehicles & drivers", icon: Truck },
       { href: "/buggies", label: "E-buggies", icon: BusFront },
+      { href: "/events", label: "Events", icon: PartyPopper },
       { href: "/places", label: "Places", icon: MapPin },
     ],
   },

@@ -5,9 +5,10 @@ import { waNumber } from "../src/lib/phone";
 import { findWarnings } from "../src/lib/clashes";
 import { pickDate } from "../src/lib/excel";
 import { flightLooksReversed, transferLooksReversed } from "../src/lib/route-check";
+import { duringVisit, eventMeet, eventTime } from "../src/lib/events";
 import type { Flight, Place, Transfer } from "../src/lib/types";
 import type { World } from "../src/lib/data";
-import type { GroupTrip } from "../src/lib/types";
+import type { EventItem, GroupTrip } from "../src/lib/types";
 
 const flight = (p: Partial<Flight>): Flight => ({
   id: "f1", dignitary_id: "d1", direction: "arrival", flight_number: "6E 1", airline: null, origin: null, destination: null,
@@ -90,7 +91,7 @@ describe("clash detection", () => {
   });
   const world = (transfers: Transfer[], groupTrips: GroupTrip[] = []): World => ({
     dignitaries: [], stays: [], flights: [], transfers, vehicles: [{ id: "v1", reg_number: "UK08", vehicle_type: null, capacity: null, driver_name: "R", driver_phone: "1", vendor: null, notes: null, active: true }],
-    places: [], profiles: [], tasks: [], groupTrips, groupTripsReady: true, settings: S,
+    places: [], profiles: [], tasks: [], groupTrips, groupTripsReady: true, events: [], eventsReady: true, settings: S,
     byId: { dignitary: new Map(), place: new Map(), vehicle: new Map([["v1", { id: "v1", reg_number: "UK08" } as never]]), profile: new Map(), flight: new Map() },
   });
   const future = Date.parse("2026-12-20T00:00:00Z");
@@ -149,7 +150,7 @@ describe("team-arranged vs self-arranged attendees", () => {
   const person = (id: string, manage_travel: boolean, manage_stay: boolean) =>
     ({ id, full_name: id, designation: null, organization: null, category: null, diet: null, accessibility: null, protocol_notes: null, notes: null, liaison_id: null, manage_travel, manage_stay, created_at: "" });
   const w = (people: ReturnType<typeof person>[], flights: Flight[]): World => ({
-    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], groupTrips: [], groupTripsReady: true, settings: S,
+    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], groupTrips: [], groupTripsReady: true, events: [], eventsReady: true, settings: S,
     byId: { dignitary: new Map(people.map((p) => [p.id, p])), place: new Map(), vehicle: new Map(), profile: new Map(), flight: new Map(flights.map((f) => [f.id, f])) },
   });
   const now = Date.parse("2026-12-10T00:00:00Z");
@@ -277,5 +278,34 @@ describe("departure trips", () => {
     const s = computeSchedule({ kind: "drop", flight: dep, travelMin: null, manualPickup: "2026-12-20T00:30:00.000Z", settings: S });
     expect(fmtTime(s.pickup_at)).toBe("06:00");
     expect(fmtTime(s.reach_by)).toBe("08:00");
+  });
+});
+
+describe("events", () => {
+  const ev = (p: Partial<EventItem>): EventItem => ({
+    id: "e1", title: "Ganga Aarti", starts_at: "2026-12-18T12:30:00.000Z", ends_at: null, place_id: "venue", meet_at: null,
+    meet_place_id: null, group_trip_id: null, for_all: true, guest_note: null, notes: null, created_at: "", ...p,
+  });
+  const trip = { id: "g1", status: "confirmed", starts_at: "2026-12-18T11:00:00.000Z", from_place_id: "gate" } as GroupTrip;
+
+  test("meeting time and point come from the linked buses when not set", () => {
+    const m = eventMeet(ev({ group_trip_id: "g1" }), [trip]);
+    expect(m.at).toBe(trip.starts_at);
+    expect(m.placeId).toBe("gate");
+    expect(eventTime(ev({ group_trip_id: "g1" }), [trip])).toBe(trip.starts_at!);
+  });
+  test("the event's own meeting time wins; cancelled buses are ignored", () => {
+    expect(eventMeet(ev({ group_trip_id: "g1", meet_at: "2026-12-18T10:30:00.000Z" }), [trip]).at).toBe("2026-12-18T10:30:00.000Z");
+    const m = eventMeet(ev({ group_trip_id: "g1" }), [{ ...trip, status: "cancelled" }]);
+    expect(m.trip).toBeNull();
+    expect(eventTime(ev({ group_trip_id: "g1" }), [{ ...trip, status: "cancelled" }])).toBe("2026-12-18T12:30:00.000Z");
+  });
+  test("during the visit", () => {
+    const from = "2026-12-17T04:00:00.000Z", to = "2026-12-19T04:00:00.000Z";
+    expect(duringVisit("2026-12-18T12:30:00.000Z", from, to)).toBe(true);
+    expect(duringVisit("2026-12-20T12:30:00.000Z", from, to)).toBe(false);
+    expect(duringVisit("2026-12-16T12:30:00.000Z", from, to)).toBe(false);
+    expect(duringVisit("2026-12-20T12:30:00.000Z", null, null)).toBe(true);
+    expect(duringVisit(null, from, to)).toBe(true);
   });
 });

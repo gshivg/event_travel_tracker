@@ -1,5 +1,6 @@
 import "server-only";
 import type { World } from "./data";
+import { eventMeet, eventTime } from "./events";
 import { personName } from "./people";
 import { PdfReport } from "./pdf";
 import { tripTimes } from "./schedule";
@@ -14,6 +15,7 @@ export const PDF_SECTIONS = {
   transfers: "Road transfers",
   vehicles: "Vehicles and drivers",
   buggies: "E-buggies",
+  events: "Events",
   tasks: "Tasks",
   places: "Places",
   team: "Team contacts",
@@ -306,6 +308,33 @@ export function sectionPdf(
       if (done.length) {
         pdf.heading(`Done (${done.length})`);
         pdf.table(head, rows(done), { 0: 260 });
+      }
+      return pdf;
+    }
+
+    case "events": {
+      const list = [...w.events].sort((a, b) => (eventTime(a, w.groupTrips) ?? "9999").localeCompare(eventTime(b, w.groupTrips) ?? "9999"));
+      const pdf = new PdfReport(event, title, `${list.length} events`);
+      if (!w.eventsReady) pdf.note("Events need the 006_events.sql database update.");
+      for (const day of byDay(list, (e) => eventTime(e, w.groupTrips))) {
+        pdf.heading(day.label);
+        pdf.table(
+          ["Time", "Event", "Venue", "Guests meet", "Buses", "Itineraries", "Note for guests", "Team notes"],
+          day.items.map((e) => {
+            const m = eventMeet(e, w.groupTrips);
+            return [
+              [e.starts_at && fmtTime(e.starts_at), e.ends_at && fmtTime(e.ends_at)].filter(Boolean).join(" - "),
+              e.title,
+              h.place(e.place_id),
+              join(m.at && fmtTime(m.at), m.placeId && h.place(m.placeId)),
+              m.trip ? join(m.trip.title, `${m.trip.vehicle_ids.length}${m.trip.buses_needed ? `/${m.trip.buses_needed}` : ""} buses`) : "",
+              e.for_all ? "All guests" : "Pick per guest",
+              e.guest_note,
+              e.notes,
+            ];
+          }),
+          { 0: 60, 5: 62 },
+        );
       }
       return pdf;
     }

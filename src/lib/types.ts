@@ -214,6 +214,28 @@ export interface GroupTrip {
   notes: string | null;
 }
 
+/** An outing or function for guests (Ganga Aarti visit, banquet), which can go on their itinerary. */
+export interface EventItem {
+  id: string;
+  title: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  /** Venue. */
+  place_id: string | null;
+  /** When and where guests gather (or the bus leaves). */
+  meet_at: string | null;
+  meet_place_id: string | null;
+  /** The group trip (buses) for it, if any. */
+  group_trip_id: string | null;
+  /** Ticked by default in every guest's itinerary. */
+  for_all: boolean;
+  /** Printed on itineraries: dress code, what to bring. */
+  guest_note: string | null;
+  /** Team only; never printed for guests. */
+  notes: string | null;
+  created_at: string;
+}
+
 export type BuggyStatus = "available" | "busy" | "off";
 
 export interface BuggyRoute {

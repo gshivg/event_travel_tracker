@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { BedDouble, Bus, Car, Plane, PlaneLanding, PlaneTakeoff } from "lucide-react";
+import { BedDouble, Bus, Car, PartyPopper, Plane, PlaneLanding, PlaneTakeoff } from "lucide-react";
 import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
+import { eventMeet } from "@/lib/events";
 import { flightTime, tripTimes } from "@/lib/schedule";
 import { fmtLongDate, fmtTime, istDayKey, nowMs } from "@/lib/time";
 import { Card, Empty, PageHeader, cx } from "@/components/ui";
@@ -75,6 +76,14 @@ export default async function TimelinePage({ searchParams }: PageProps<"/timelin
     const href = `/vehicles#trip-${g.id}`;
     if (g.starts_at) events.push({ at: g.starts_at, icon: Bus, title: `${g.title}: buses leave`, detail, href, tone: leads.length ? undefined : "warn" });
     if (g.return_at) events.push({ at: g.return_at, icon: Bus, title: `${g.title}: return`, detail: `${place(g.to_place_id)} → ${place(g.from_place_id)}`, href, tone: "muted" });
+  }
+  for (const e of world.events) {
+    const meet = eventMeet(e, world.groupTrips);
+    const at = e.starts_at ?? meet.at;
+    if (!at) continue;
+    const venue = e.place_id ? place(e.place_id) : null;
+    const gather = meet.at && meet.at !== at ? `guests meet ${meet.placeId ? `at ${place(meet.placeId)} ` : ""}${fmtTime(meet.at)}` : null;
+    events.push({ at, icon: PartyPopper, title: e.title, detail: [venue, gather].filter(Boolean).join(" · "), href: `/events`, tone: undefined });
   }
   events.sort((a, b) => +new Date(a.at) - +new Date(b.at));
 
