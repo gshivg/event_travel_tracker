@@ -159,6 +159,7 @@ Run each new file **once** in Supabase → SQL Editor (they are safe to run twic
 | `006_events.sql` | **Events** section (Ganga Aarti visit, banquet, …): venue, meeting point, linked buses and a note for guests. Events can be ticked into a guest's **itinerary PDF**. Run after 004. |
 | `007_cab_vendors.sql` | **Cab vendors** on the Road transfers page: agency, contact person, phones. Each trip and each car can be linked to a vendor; the vendor shows next to the driver. Turns any old free-text vendor on cars into vendor records. |
 | `008_itinerary_contacts.sql` | **Itinerary contacts** (Settings): people printed on every guest itinerary, e.g. the student volunteer and the faculty coordinator. |
+| `009_faculty_contact.sql` | **Faculty contact** for each attendee (name and phone), besides the student liaison. Printed on their itinerary. |
 
 A fresh install only needs `schema.sql`, which already includes every migration.
 

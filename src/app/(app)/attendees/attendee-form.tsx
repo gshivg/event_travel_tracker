@@ -10,11 +10,14 @@ export function DignitaryForm({
   d,
   contact,
   profiles,
+  faculty,
 }: {
   action: (s: FormState, fd: FormData) => Promise<FormState>;
   d?: Dignitary;
   contact?: DignitaryContact | null;
   profiles: Profile[];
+  /** Faculty names already used (for suggestions); null until migration 009 is run. */
+  faculty?: string[] | null;
 }) {
   return (
     <ActionForm action={action} submitLabel={d ? "Save changes" : "Add attendee"}>
@@ -67,6 +70,21 @@ export function DignitaryForm({
                 ))}
             </Select>
           </Field>
+          {faculty && (
+            <>
+              <Field label="Faculty contact" hint="Printed on their itinerary with the liaison.">
+                <Input name="faculty_name" list="faculty-names" defaultValue={d?.faculty_name ?? ""} placeholder="Prof. …" />
+                <datalist id="faculty-names">
+                  {faculty.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Faculty contact phone" hint="Left empty for a name used before, their saved number is filled in.">
+                <Input name="faculty_phone" type="tel" defaultValue={d?.faculty_phone ?? ""} placeholder="+91 98xxxxxxxx" />
+              </Field>
+            </>
+          )}
         </FormGrid>
       </Section>
       <Section title="Contact (visible to coordinators, liaison and escorts only)">

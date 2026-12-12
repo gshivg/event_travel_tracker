@@ -456,12 +456,23 @@ export function itineraryPdf(
     seen.add(p.id);
     contacts.push({ role, name: personName(p), phone: p.phone ?? "" });
   };
-  // Contacts set in Settings (e.g. student volunteer, faculty coordinator) come first, on every itinerary.
-  for (const c of w.settings.itinerary_contacts ?? []) {
-    if (!c.name?.trim() && !c.phone?.trim()) continue;
-    contacts.push({ role: (c.role?.trim() || "Contact").toUpperCase(), name: c.name?.trim() || "", phone: c.phone?.trim() || "" });
-  }
-  addPerson("YOUR LIAISON", d.liaison_id ? w.byId.profile.get(d.liaison_id) : null);
+  // The same number twice (e.g. their faculty contact is also the event's faculty coordinator) is shown once.
+  const phoneKey = (ph: string) => ph.replace(/\D/g, "").slice(-10);
+  const addTyped = (role: string, name?: string | null, phone?: string | null) => {
+    const [n, ph] = [name?.trim() ?? "", phone?.trim() ?? ""];
+    if (!n && !ph) return;
+    const key = ph ? `ph${phoneKey(ph)}` : `n${n.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    contacts.push({ role, name: n, phone: ph });
+  };
+  // This guest's own people first: their student liaison and their faculty contact.
+  const liaison = d.liaison_id ? w.byId.profile.get(d.liaison_id) : null;
+  addPerson("YOUR LIAISON (STUDENT VOLUNTEER)", liaison);
+  if (liaison?.phone) seen.add(`ph${phoneKey(liaison.phone)}`);
+  addTyped("YOUR FACULTY CONTACT", d.faculty_name, d.faculty_phone);
+  // Then the contacts set in Settings, on every itinerary (e.g. student volunteer, faculty coordinator).
+  for (const c of w.settings.itinerary_contacts ?? []) addTyped((c.role?.trim() || "Contact").toUpperCase(), c.name, c.phone);
   for (const t of cars) addPerson("VOLUNTEER WITH YOU", t.escort_id ? w.byId.profile.get(t.escort_id) : null);
   for (const t of cars) {
     const v = t.vehicle_id ? w.byId.vehicle.get(t.vehicle_id) : null;

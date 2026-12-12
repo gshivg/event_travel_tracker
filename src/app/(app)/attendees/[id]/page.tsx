@@ -71,6 +71,7 @@ export default async function AttendeePage({ params }: PageProps<"/attendees/[id
             <KV k="Travel">{d.manage_travel ? <Badge tone="blue">team arranges</Badge> : <Badge>on their own</Badge>}</KV>
             <KV k="Stay">{d.manage_stay ? <Badge tone="blue">team arranges</Badge> : <Badge>on their own</Badge>}</KV>
             <KV k="Liaison">{d.liaison_id ? personName(world.byId.profile.get(d.liaison_id)) : null}</KV>
+            {world.facultyReady && <KV k="Faculty contact">{d.faculty_name || d.faculty_phone ? <Contact phone={d.faculty_phone} name={d.faculty_name} /> : null}</KV>}
             <KV k="Diet">{d.diet}</KV>
             <KV k="Accessibility">{d.accessibility}</KV>
             <KV k="Protocol">{d.protocol_notes}</KV>
@@ -123,7 +124,7 @@ export default async function AttendeePage({ params }: PageProps<"/attendees/[id
         <Card>
           <CardHeader title="Edit details" />
           <div className="p-4">
-            <DignitaryForm action={saveDignitary.bind(null, d.id)} d={d} contact={contact} profiles={world.profiles} />
+            <DignitaryForm action={saveDignitary.bind(null, d.id)} d={d} contact={contact} profiles={world.profiles} faculty={world.facultyReady ? [...new Set(world.dignitaries.map((x) => x.faculty_name?.trim()).filter((n): n is string => !!n))].sort() : null} />
           </div>
         </Card>
       )}

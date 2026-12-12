@@ -19,10 +19,23 @@ export async function saveDignitary(id: string | null, _: FormState, fd: FormDat
     protocol_notes: str(fd, "protocol_notes"),
     notes: str(fd, "notes"),
     liaison_id: str(fd, "liaison_id"),
+    // Sent only once migration 009 has added the columns (the form hides the fields before that).
+    ...(fd.has("faculty_name") ? { faculty_name: str(fd, "faculty_name"), faculty_phone: str(fd, "faculty_phone") } : {}),
     manage_travel: bool(fd, "manage_travel"),
     manage_stay: bool(fd, "manage_stay"),
   };
   if (!row.full_name) return { error: "Name is required." };
+  // Same faculty as another guest and no phone typed: reuse the number saved there.
+  if ("faculty_name" in row && row.faculty_name && !row.faculty_phone) {
+    const { data: same } = await supabase
+      .from("dignitaries")
+      .select("faculty_phone")
+      .ilike("faculty_name", row.faculty_name.replace(/[%_\\]/g, "\\$&"))
+      .not("faculty_phone", "is", null)
+      .limit(1)
+      .maybeSingle();
+    if (same?.faculty_phone) row.faculty_phone = same.faculty_phone;
+  }
   const res = id
     ? await supabase.from("dignitaries").update(row).eq("id", id).select("id").single()
     : await supabase.from("dignitaries").insert(row).select("id").single();

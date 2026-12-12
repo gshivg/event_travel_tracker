@@ -223,7 +223,7 @@ export function sectionPdf(
     case "attendees": {
       const pdf = new PdfReport(event, title, `${w.dignitaries.length} people`);
       pdf.table(
-        ["Name", "Organisation", "Phone / email", "Arrives", "Leaves", "Stay", "Diet / access / protocol", "Liaison"],
+        ["Name", "Organisation", "Phone / email", "Arrives", "Leaves", "Stay", "Diet / access / protocol", "Liaison / faculty"],
         w.dignitaries.map((d) => {
           const c = contacts.get(d.id);
           const arr = w.flights.find((f) => f.dignitary_id === d.id && f.direction === "arrival");
@@ -237,7 +237,7 @@ export function sectionPdf(
             dep ? join(dep.flight_number, when(dep.estimated_dep ?? dep.scheduled_dep)) : "",
             stay ? join(h.place(stay.place_id), stay.room_number && `Room ${stay.room_number}`) : d.manage_stay ? "no room yet" : "own stay",
             [d.diet, d.accessibility, d.protocol_notes].filter(Boolean).join("\n"),
-            h.person(d.liaison_id),
+            [h.person(d.liaison_id), d.faculty_name || d.faculty_phone ? `Faculty: ${join(d.faculty_name, d.faculty_phone)}` : ""].filter(Boolean).join("\n"),
           ];
         }),
         { 0: 110 },

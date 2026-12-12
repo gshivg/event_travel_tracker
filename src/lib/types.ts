@@ -66,6 +66,9 @@ export interface Dignitary {
   protocol_notes: string | null;
   notes: string | null;
   liaison_id: string | null;
+  /** Faculty contact for this guest (migration 009), besides the student liaison. */
+  faculty_name?: string | null;
+  faculty_phone?: string | null;
   /** The travel team books/arranges this person's travel (flights, cars). */
   manage_travel: boolean;
   /** The travel team books/arranges this person's accommodation. */

@@ -1069,6 +1069,10 @@ alter table public.app_settings
   add column if not exists itinerary_contacts jsonb not null
   default '[{"role": "Student volunteer", "name": "", "phone": ""}, {"role": "Faculty coordinator", "name": "", "phone": ""}]'::jsonb;
 
+-- ---------- Faculty contact per attendee (migration 009) ------------
+alter table public.dignitaries add column if not exists faculty_name  text;
+alter table public.dignitaries add column if not exists faculty_phone text;
+
 -- ---------- API access (grants) ---------------------------------------
 -- Needed when "Grant API access to new tables automatically" is OFF in Supabase.
 -- Signed-in users get table access; row level security above decides which rows.

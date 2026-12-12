@@ -91,7 +91,7 @@ describe("clash detection", () => {
   });
   const world = (transfers: Transfer[], groupTrips: GroupTrip[] = []): World => ({
     dignitaries: [], stays: [], flights: [], transfers, vehicles: [{ id: "v1", reg_number: "UK08", vehicle_type: null, capacity: null, driver_name: "R", driver_phone: "1", vendor: null, notes: null, active: true }],
-    places: [], profiles: [], tasks: [], groupTrips, groupTripsReady: true, events: [], eventsReady: true, vendors: [], vendorsReady: true, itineraryContactsReady: true, settings: S,
+    places: [], profiles: [], tasks: [], groupTrips, groupTripsReady: true, events: [], eventsReady: true, vendors: [], vendorsReady: true, itineraryContactsReady: true, facultyReady: true, settings: S,
     byId: { dignitary: new Map(), place: new Map(), vehicle: new Map([["v1", { id: "v1", reg_number: "UK08" } as never]]), profile: new Map(), flight: new Map(), vendor: new Map() },
   });
   const future = Date.parse("2026-12-20T00:00:00Z");
@@ -150,7 +150,7 @@ describe("team-arranged vs self-arranged attendees", () => {
   const person = (id: string, manage_travel: boolean, manage_stay: boolean) =>
     ({ id, full_name: id, designation: null, organization: null, category: null, diet: null, accessibility: null, protocol_notes: null, notes: null, liaison_id: null, manage_travel, manage_stay, created_at: "" });
   const w = (people: ReturnType<typeof person>[], flights: Flight[]): World => ({
-    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], groupTrips: [], groupTripsReady: true, events: [], eventsReady: true, vendors: [], vendorsReady: true, itineraryContactsReady: true, settings: S,
+    dignitaries: people, stays: [], flights, transfers: [], vehicles: [], places: [], profiles: [], tasks: [], groupTrips: [], groupTripsReady: true, events: [], eventsReady: true, vendors: [], vendorsReady: true, itineraryContactsReady: true, facultyReady: true, settings: S,
     byId: { dignitary: new Map(people.map((p) => [p.id, p])), place: new Map(), vehicle: new Map(), profile: new Map(), flight: new Map(flights.map((f) => [f.id, f])), vendor: new Map() },
   });
   const now = Date.parse("2026-12-10T00:00:00Z");

@@ -51,10 +51,10 @@ export async function GET(request: NextRequest) {
     addSheet(
       wb,
       "Attendees",
-      ["Name", "Designation", "Organisation", "Type", "Team arranges travel", "Team arranges stay", "Phone", "Email", "PA", "PA phone", "Diet", "Accessibility", "Protocol", "Liaison", "Notes"],
+      ["Name", "Designation", "Organisation", "Type", "Team arranges travel", "Team arranges stay", "Phone", "Email", "PA", "PA phone", "Diet", "Accessibility", "Protocol", "Liaison", "Faculty contact", "Faculty phone", "Notes"],
       world.dignitaries.map((d) => {
         const c = contacts.get(d.id);
-        return [d.full_name, d.designation, d.organization, d.category, d.manage_travel ? "yes" : "no", d.manage_stay ? "yes" : "no", c?.phone, c?.email, c?.alt_contact_name, c?.alt_contact_phone, d.diet, d.accessibility, d.protocol_notes, d.liaison_id ? personName(world.byId.profile.get(d.liaison_id)) : "", d.notes];
+        return [d.full_name, d.designation, d.organization, d.category, d.manage_travel ? "yes" : "no", d.manage_stay ? "yes" : "no", c?.phone, c?.email, c?.alt_contact_name, c?.alt_contact_phone, d.diet, d.accessibility, d.protocol_notes, d.liaison_id ? personName(world.byId.profile.get(d.liaison_id)) : "", d.faculty_name, d.faculty_phone, d.notes];
       }),
     );
     addSheet(
