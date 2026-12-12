@@ -7,6 +7,7 @@ import { personName } from "./people";
 import { tripTimes } from "./schedule";
 import { fmtDate, fmtDuration, fmtLongDate, fmtTime, istDayKey } from "./time";
 import { eventMeet } from "./events";
+import { tripVendor } from "./vendors";
 import type { Dignitary, EventItem, Flight, Place, Profile, Stay, Transfer } from "./types";
 
 type RGB = [number, number, number];
@@ -101,6 +102,8 @@ function carEntry(t: Transfer, w: World): Entry {
   } else {
     lines.push("Car and driver: details will be shared before you travel.");
   }
+  const vendor = tripVendor(t, w);
+  if (vendor) lines.push(joinDot(`Cab service: ${vendor.name}`, vendor.contact_name, vendor.phone));
   if (escort) lines.push(joinDot(`Our volunteer with you: ${personName(escort)}`, escort.phone));
   const reach = t.show_drop && tt.drop && tt.pickup && ms(tt.drop) > ms(tt.pickup) ? tt.drop : null;
   if (reach) {
@@ -419,6 +422,13 @@ export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right
     if (v?.driver_name && !seen.has(`v${v.id}`)) {
       seen.add(`v${v.id}`);
       contacts.push({ role: "DRIVER", name: `${v.driver_name}${v.reg_number ? ` (${v.reg_number})` : ""}`, phone: v.driver_phone ?? "" });
+    }
+  }
+  for (const t of cars) {
+    const c = tripVendor(t, w);
+    if (c && !seen.has(`c${c.id}`)) {
+      seen.add(`c${c.id}`);
+      contacts.push({ role: "CAB SERVICE", name: `${c.name}${c.contact_name ? ` (${c.contact_name})` : ""}`, phone: [c.phone, c.alt_phone].filter(Boolean).join(" / ") });
     }
   }
   for (const s of stays) {
