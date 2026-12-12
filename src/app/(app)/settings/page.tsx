@@ -7,6 +7,24 @@ import { mailEnabled } from "@/lib/mail";
 import { Badge, Card, CardHeader, Field, FormGrid, Input, KV, PageHeader } from "@/components/ui";
 import { ActionForm, type FormState } from "@/components/forms";
 
+const CONTACT_ROWS = 4;
+
+async function saveItineraryContacts(_: FormState, fd: FormData): Promise<FormState> {
+  "use server";
+  await requireAdmin();
+  const supabase = await getSupabase();
+  const rows = Array.from({ length: CONTACT_ROWS }, (_, i) => ({
+    role: str(fd, `role_${i}`) ?? "",
+    name: str(fd, `name_${i}`) ?? "",
+    phone: str(fd, `phone_${i}`) ?? "",
+  })).filter((r) => r.name || r.phone);
+  if (rows.some((r) => !r.role)) return { error: "Give each contact a label, e.g. Student volunteer." };
+  const { error } = await supabase.from("app_settings").update({ itinerary_contacts: rows }).eq("id", 1);
+  if (error) return { error: friendly(error) };
+  revalidatePath("/", "layout");
+  return { ok: "Saved. New itinerary PDFs will show these contacts." };
+}
+
 async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
   "use server";
   await requireAdmin();
@@ -30,7 +48,10 @@ async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
 
 export default async function SettingsPage() {
   await requireAdmin();
-  const { settings: s } = await loadWorld();
+  const { settings: s, itineraryContactsReady } = await loadWorld();
+  const saved = s.itinerary_contacts ?? [];
+  const defaults = ["Student volunteer", "Faculty coordinator"];
+  const contactRows = Array.from({ length: CONTACT_ROWS }, (_, i) => saved[i] ?? { role: saved.length ? "" : defaults[i] ?? "", name: "", phone: "" });
   const on = (b: boolean) => (b ? <Badge tone="green">on</Badge> : <Badge>off</Badge>);
   return (
     <div className="max-w-3xl space-y-6">
@@ -60,6 +81,32 @@ export default async function SettingsPage() {
               </Field>
             </FormGrid>
           </ActionForm>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Contacts on every itinerary" sub="Printed at the top of the contacts in each guest's itinerary PDF. Leave a row empty to skip it." />
+        <div className="p-4">
+          {itineraryContactsReady ? (
+            <ActionForm action={saveItineraryContacts} submitLabel="Save contacts">
+              {contactRows.map((c, i) => (
+                <div key={i} className="grid gap-3 sm:grid-cols-3">
+                  <Field label={i === 0 ? "Label" : ""}>
+                    <Input name={`role_${i}`} defaultValue={c.role} placeholder="e.g. Student volunteer" />
+                  </Field>
+                  <Field label={i === 0 ? "Name" : ""}>
+                    <Input name={`name_${i}`} defaultValue={c.name} />
+                  </Field>
+                  <Field label={i === 0 ? "Phone" : ""}>
+                    <Input name={`phone_${i}`} type="tel" defaultValue={c.phone} placeholder="+91 98xxxxxxxx" />
+                  </Field>
+                </div>
+              ))}
+            </ActionForm>
+          ) : (
+            <p className="text-sm text-muted">
+              Needs a one-time database update: an admin runs <code>supabase/migrations/008_itinerary_contacts.sql</code> in Supabase → SQL Editor.
+            </p>
+          )}
         </div>
       </Card>
       <Card>

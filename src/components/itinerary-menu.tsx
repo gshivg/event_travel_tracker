@@ -16,9 +16,13 @@ export interface ItineraryEventOption {
   outside: boolean;
 }
 
-/** "Itinerary PDF" button: a small menu to tick the events to include, then download. */
-export function ItineraryMenu({ dignitaryId, events, ready }: { dignitaryId: string; events: ItineraryEventOption[]; ready: boolean }) {
+/**
+ * "Itinerary PDF" button: a small menu to tick the events to include and whether to attach
+ * the flight tickets, then download. `tickets`: how many of the guest's flights have a ticket uploaded.
+ */
+export function ItineraryMenu({ dignitaryId, events, ready, tickets = 0 }: { dignitaryId: string; events: ItineraryEventOption[]; ready: boolean; tickets?: number }) {
   const [open, setOpen] = useState(false);
+  const [attach, setAttach] = useState(tickets > 0);
   const [picked, setPicked] = useState(() => new Set(events.filter((e) => e.preset).map((e) => e.id)));
   const box = useRef<HTMLDivElement>(null);
 
@@ -45,7 +49,7 @@ export function ItineraryMenu({ dignitaryId, events, ready }: { dignitaryId: str
     });
   // Keep the events' own order so the link is stable.
   const ids = events.filter((e) => picked.has(e.id)).map((e) => e.id);
-  const href = `/api/itinerary/${dignitaryId}?events=${ids.join(",")}`;
+  const href = `/api/itinerary/${dignitaryId}?events=${ids.join(",")}${attach && tickets ? "&tickets=1" : ""}`;
 
   return (
     <div ref={box} className="relative">
@@ -97,13 +101,26 @@ export function ItineraryMenu({ dignitaryId, events, ready }: { dignitaryId: str
               ))}
             </ul>
           )}
+          <div className="mb-3 border-t border-border pt-3">
+            <label className={cx("flex items-start gap-2 rounded-md px-2 py-1.5", tickets ? "cursor-pointer hover:bg-subtle" : "opacity-60")}>
+              <input type="checkbox" className="mt-0.5" checked={attach && tickets > 0} disabled={!tickets} onChange={(e) => setAttach(e.target.checked)} />
+              <span className="min-w-0">
+                <span className="block text-sm">Attach flight tickets</span>
+                <span className="block text-xs text-muted">
+                  {tickets ? `${tickets} uploaded ticket${tickets > 1 ? "s" : ""}, added after the itinerary pages` : "No tickets uploaded for this guest (add them on their flights)"}
+                </span>
+              </span>
+            </label>
+          </div>
           <a
             href={href}
             download
             onClick={() => setOpen(false)}
             className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-fg text-sm font-medium text-bg hover:opacity-90"
           >
-            <FileDown size={15} /> Download PDF{ids.length ? ` with ${ids.length} event${ids.length > 1 ? "s" : ""}` : ""}
+            <FileDown size={15} /> Download PDF
+            {ids.length ? ` with ${ids.length} event${ids.length > 1 ? "s" : ""}` : ""}
+            {attach && tickets ? (ids.length ? " + tickets" : " with tickets") : ""}
           </a>
           <p className="mt-2 text-center text-[11px] text-muted">Flights, cars, stay and contacts are always included.</p>
         </div>

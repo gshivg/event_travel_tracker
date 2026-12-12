@@ -1064,6 +1064,11 @@ create policy "cab_vendors write" on public.cab_vendors for all using (public.is
 
 grant select, insert, update, delete on public.cab_vendors to authenticated;
 
+-- ---------- Itinerary contacts (migration 008) ----------------------
+alter table public.app_settings
+  add column if not exists itinerary_contacts jsonb not null
+  default '[{"role": "Student volunteer", "name": "", "phone": ""}, {"role": "Faculty coordinator", "name": "", "phone": ""}]'::jsonb;
+
 -- ---------- API access (grants) ---------------------------------------
 -- Needed when "Grant API access to new tables automatically" is OFF in Supabase.
 -- Signed-in users get table access; row level security above decides which rows.

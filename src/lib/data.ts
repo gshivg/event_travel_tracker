@@ -22,6 +22,8 @@ export interface World {
   vendors: CabVendor[];
   /** False until migration 007 (cab vendors) has been run. */
   vendorsReady: boolean;
+  /** False until migration 008 (contacts printed on itineraries) has been run. */
+  itineraryContactsReady: boolean;
   settings: Settings;
   byId: {
     dignitary: Map<string, Dignitary>;
@@ -67,6 +69,7 @@ export const loadWorld = cache(async (): Promise<World> => {
     eventsReady: !ev.error,
     vendors: (cv.data ?? []) as CabVendor[],
     vendorsReady: !cv.error,
+    itineraryContactsReady: !!st.data && "itinerary_contacts" in st.data,
     settings: { ...DEFAULT_SETTINGS, ...((st.data as Partial<Settings>) ?? {}) },
   };
   return {

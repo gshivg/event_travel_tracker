@@ -51,6 +51,21 @@ function dayRange(a: string, b: string) {
   return xm === y.split(" ")[1] ? `${xd} - ${y}` : `${x} - ${y}`;
 }
 
+/**
+ * The "be ready by" time we tell a guest: a round time near the planned pickup.
+ * The next :00 / :30 if that is at most 10 min later (15:52 -> 16:00), else the
+ * previous :00 / :30 if at most 15 min earlier (15:40 -> 15:30), else the quarter hour before.
+ */
+export function guestReadyTime(iso: string): string {
+  const t = +new Date(iso);
+  const half = 30 * 60_000;
+  const down = Math.floor(t / half) * half;
+  const up = down === t ? t : down + half;
+  if (up - t <= 10 * 60_000) return new Date(up).toISOString();
+  if (t - down <= 15 * 60_000) return new Date(down).toISOString();
+  return new Date(Math.floor(t / (15 * 60_000)) * 15 * 60_000).toISOString();
+}
+
 const joinDot = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join("  ·  ");
 const ms = (iso: string | null | undefined) => (iso ? +new Date(iso) : NaN);
 
@@ -88,15 +103,24 @@ function flightEntry(f: Flight, places: Place[]): Entry {
   };
 }
 
-function carEntry(t: Transfer, w: World): Entry {
+/** `checkOut`: this car takes them away on the day they leave their stay, so the check-out is folded into it. */
+function carEntry(t: Transfer, w: World, checkOut = false): Entry {
   const tt = tripTimes(t, w.settings);
   const from = t.from_place_id ? w.byId.place.get(t.from_place_id) : null;
   const to = t.to_place_id ? w.byId.place.get(t.to_place_id) : null;
   const v = t.vehicle_id ? w.byId.vehicle.get(t.vehicle_id) : null;
   const escort = t.escort_id ? w.byId.profile.get(t.escort_id) : null;
+  const f = t.flight_id ? w.byId.flight.get(t.flight_id) : null;
+  // Guests are told one simple time. Airport pickup: the car is there when they land (same time as the flight).
+  // Drop: a round "be ready by" time near the planned pickup.
+  const landing = t.kind === "pickup" && f?.direction === "arrival" ? f.scheduled_arr ?? f.estimated_arr : null;
+  const shown = landing ?? (t.kind === "drop" && tt.pickup ? guestReadyTime(tt.pickup) : tt.pickup);
   const lines: string[] = [];
-  if (t.kind === "drop" && tt.pickup) lines.push(`Please be ready at ${from?.name ?? "the pickup point"} by ${fmtTime(tt.pickup)}.`);
-  if (t.kind === "pickup" && from && (from.kind === "airport" || from.kind === "station")) lines.push(`Your car will be waiting at ${from.name}.`);
+  const fromName = from?.name ?? "the pickup point";
+  if (checkOut && shown) lines.push(`Please check out of ${fromName} and be ready by ${fmtTime(shown)}.`);
+  else if (t.kind === "drop" && shown) lines.push(`Please be ready at ${fromName} by ${fmtTime(shown)}.`);
+  if (t.kind === "pickup" && from && (from.kind === "airport" || from.kind === "station"))
+    lines.push(landing ? `Your car will be waiting at ${from.name} when you land.` : `Your car will be waiting at ${from.name}.`);
   if (v) {
     lines.push(joinDot(`Car: ${[v.vehicle_type, v.reg_number].filter(Boolean).join(", ")}`, v.driver_name && `Driver: ${v.driver_name}`, v.driver_phone));
   } else {
@@ -105,30 +129,42 @@ function carEntry(t: Transfer, w: World): Entry {
   const vendor = tripVendor(t, w);
   if (vendor) lines.push(joinDot(`Cab service: ${vendor.name}`, vendor.contact_name, vendor.phone));
   if (escort) lines.push(joinDot(`Our volunteer with you: ${personName(escort)}`, escort.phone));
+  // A drop told to be ready a little later than planned also arrives that much later.
+  const shift = t.kind === "drop" && shown && tt.pickup ? Math.max(0, ms(shown) - ms(tt.pickup)) : 0;
   const reach = t.show_drop && tt.drop && tt.pickup && ms(tt.drop) > ms(tt.pickup) ? tt.drop : null;
   if (reach) {
     // Rounded up to 5 minutes: it is an estimate for the guest, not a schedule.
-    const r = new Date(Math.ceil(ms(reach) / 300_000) * 300_000).toISOString();
+    const r = new Date(Math.ceil((ms(reach) + shift) / 300_000) * 300_000).toISOString();
     lines.push(`${t.kind === "drop" ? "Reach" : "Arrive at"} ${to?.name ?? "destination"} by about ${fmtTime(r)}`);
   } else if (t.travel_min != null) {
     lines.push(`Drive about ${fmtDuration(Math.max(5, Math.round(t.travel_min / 5) * 5))}`);
   }
+  const kindTag = t.kind === "pickup" ? "AIRPORT PICKUP" : t.kind === "drop" ? "AIRPORT DROP" : "CAR";
   return {
-    sort: ms(tt.pickup),
-    time: tt.pickup ? fmtTime(tt.pickup) : "",
-    timeLabel: "pickup",
-    tag: t.kind === "pickup" ? "AIRPORT PICKUP" : t.kind === "drop" ? "AIRPORT DROP" : "CAR",
+    // Just after the flight it meets, when shown at the landing time.
+    sort: landing ? ms(landing) + 1 : ms(shown ?? tt.pickup),
+    time: shown ? fmtTime(shown) : "",
+    timeLabel: checkOut ? "check-out" : "pickup",
+    tag: checkOut ? `CHECK-OUT & ${kindTag}` : kindTag,
     title: `${from?.name ?? "Pickup point to be confirmed"}  to  ${to?.name ?? "destination to be confirmed"}`,
     lines: lines.filter(Boolean),
   };
+}
+
+/** The car that takes the guest away from this stay on check-out day (the last one that day), if any. */
+function checkOutCar(s: Stay, cars: Transfer[]): Transfer | undefined {
+  if (!s.check_out || !s.place_id) return undefined;
+  return cars
+    .filter((t) => t.from_place_id === s.place_id && t.pickup_at && istDayKey(t.pickup_at) === istDayKey(s.check_out!))
+    .sort((a, b) => ms(b.pickup_at) - ms(a.pickup_at))[0];
 }
 
 function stayEntries(s: Stay, w: World, cars: Transfer[]): Entry[] {
   const place = s.place_id ? w.byId.place.get(s.place_id) : null;
   const name = place?.name ?? "Accommodation to be confirmed";
   const out: Entry[] = [];
+  // Room numbers are left out on purpose: they are often not final when the itinerary is sent.
   const details = [
-    s.room_number && `Room ${s.room_number}`,
     place?.address,
     place?.contact_phone && `Reception: ${place.contact_phone}`,
   ].filter(Boolean) as string[];
@@ -145,18 +181,15 @@ function stayEntries(s: Stay, w: World, cars: Transfer[]): Entry[] {
       timeLabel: after ? "on arrival" : "check-in",
       tag: "CHECK-IN",
       title: name,
-      lines: [joinDot(...details.slice(0, 1), s.check_out && `Until ${fmtDate(s.check_out)}`), ...details.slice(1)].filter(Boolean),
+      lines: [s.check_out && `Until ${fmtDate(s.check_out)}`, ...details].filter(Boolean) as string[],
     });
   }
-  if (s.check_out) {
-    const car = cars
-      .filter((t) => t.from_place_id === s.place_id && t.pickup_at && istDayKey(t.pickup_at) === istDayKey(s.check_out!))
-      .find((t) => ms(t.pickup_at) <= ms(s.check_out));
-    const before = car ? ms(car.pickup_at) - 60_000 : null;
+  // When a car takes them away that day, the check-out is part of that car's entry instead.
+  if (s.check_out && !checkOutCar(s, cars)) {
     out.push({
-      sort: before ?? ms(s.check_out),
-      time: before ? "" : fmtTime(s.check_out),
-      timeLabel: before ? "before pickup" : "check-out",
+      sort: ms(s.check_out),
+      time: fmtTime(s.check_out),
+      timeLabel: "check-out",
       tag: "CHECK-OUT",
       title: name,
       lines: [],
@@ -189,7 +222,15 @@ function eventEntry(e: EventItem, w: World): Entry {
 }
 
 /** The guest's own travel plan, to send them: flights, cars and stay in time order, with the people to call. */
-export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right?: Logo } = {}, now = new Date(), eventIds: string[] = []): ArrayBuffer {
+/** `tickets`: flight numbers whose tickets are attached after the itinerary (mentioned in "Good to know"). */
+export function itineraryPdf(
+  w: World,
+  d: Dignitary,
+  logos: { left?: Logo; right?: Logo } = {},
+  now = new Date(),
+  eventIds: string[] = [],
+  tickets: string[] = [],
+): ArrayBuffer {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const event = w.settings.event_name || "IEEE ANTS";
   doc.setProperties({ title: `${event} - Travel itinerary - ${pdfText(d.full_name)}`, creator: `${event} Travel Desk` });
@@ -199,7 +240,7 @@ export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right
   const stays = w.stays.filter((s) => s.dignitary_id === d.id && s.status !== "cancelled");
   const entries = [
     ...flights.map((f) => flightEntry(f, w.places)),
-    ...cars.map((t) => carEntry(t, w)),
+    ...cars.map((t) => carEntry(t, w, stays.some((s) => checkOutCar(s, cars)?.id === t.id))),
     ...stays.flatMap((s) => stayEntries(s, w, cars)),
     ...w.events.filter((e) => eventIds.includes(e.id)).map((e) => eventEntry(e, w)),
   ];
@@ -278,7 +319,7 @@ export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right
       ? ["ARRIVAL", at(firstArr.scheduled_arr ?? firstArr.estimated_arr), joinDot(firstArr.flight_number, airportName(firstArr.destination, w.places))]
       : ["ARRIVAL", "To be confirmed", d.manage_travel ? "We will share your flight soon" : "Travelling on your own"],
     stay
-      ? ["STAY", stayPlace?.name ?? "To be confirmed", joinDot(stay.room_number && `Room ${stay.room_number}`, stay.check_in && stay.check_out && dayRange(stay.check_in, stay.check_out))]
+      ? ["STAY", stayPlace?.name ?? "To be confirmed", stay.check_in && stay.check_out ? dayRange(stay.check_in, stay.check_out) : ""]
       : ["STAY", "To be confirmed", d.manage_stay ? "We will share your room soon" : "Arranged on your own"],
     lastDep
       ? ["DEPARTURE", at(lastDep.scheduled_dep ?? lastDep.estimated_dep), joinDot(lastDep.flight_number, airportName(lastDep.origin, w.places))]
@@ -415,6 +456,11 @@ export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right
     seen.add(p.id);
     contacts.push({ role, name: personName(p), phone: p.phone ?? "" });
   };
+  // Contacts set in Settings (e.g. student volunteer, faculty coordinator) come first, on every itinerary.
+  for (const c of w.settings.itinerary_contacts ?? []) {
+    if (!c.name?.trim() && !c.phone?.trim()) continue;
+    contacts.push({ role: (c.role?.trim() || "Contact").toUpperCase(), name: c.name?.trim() || "", phone: c.phone?.trim() || "" });
+  }
   addPerson("YOUR LIAISON", d.liaison_id ? w.byId.profile.get(d.liaison_id) : null);
   for (const t of cars) addPerson("VOLUNTEER WITH YOU", t.escort_id ? w.byId.profile.get(t.escort_id) : null);
   for (const t of cars) {
@@ -468,6 +514,7 @@ export function itineraryPdf(w: World, d: Dignitary, logos: { left?: Logo; right
     "If your plans or flights change, please let your liaison know so we can update your car and room.",
     ...(cars.some((t) => !t.vehicle_id) ? ["Car and driver details that are not shown yet will be shared before you travel."] : []),
     ...(d.diet ? [`Dietary preference noted: ${d.diet}.`] : []),
+    ...(tickets.length ? [`Your flight ticket${tickets.length > 1 ? "s are" : " is"} attached after this itinerary (${tickets.join(", ")}).`] : []),
   ];
   font("normal", 9);
   const noteLines = notes.map((n) => doc.splitTextToSize(pdfText(n), PAGE_W - 2 * M - 40) as string[]);

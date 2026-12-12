@@ -45,6 +45,14 @@ export interface Settings {
   airport_reporting_min: number;
   arrival_exit_min: number;
   driver_lead_min: number;
+  /** Printed on every guest itinerary (migration 008), e.g. student volunteer and faculty coordinator. */
+  itinerary_contacts?: ItineraryContact[];
+}
+
+export interface ItineraryContact {
+  role: string;
+  name: string;
+  phone: string;
 }
 
 export interface Dignitary {

@@ -54,7 +54,7 @@ export default async function AttendeePage({ params }: PageProps<"/attendees/[id
         sub={[d.designation, d.organization].filter(Boolean).join(", ")}
         actions={
           <>
-            <ItineraryMenu dignitaryId={d.id} events={eventOptions} ready={world.eventsReady} />
+            <ItineraryMenu dignitaryId={d.id} events={eventOptions} ready={world.eventsReady} tickets={new Set(world.flights.filter((f) => f.dignitary_id === d.id && f.ticket_path).map((f) => f.ticket_path)).size} />
             {manager && (
               <ConfirmButton action={deleteDignitary.bind(null, d.id)} message={`Delete ${d.full_name} and all their stays, flights and transfers?`} size="sm">
                 Delete
