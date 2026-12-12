@@ -21,9 +21,10 @@ alter table public.transfers add column if not exists vendor_id uuid references 
 
 -- Turn the old free-text "vendor" on cars into vendor records.
 insert into public.cab_vendors (name)
-select distinct trim(v.vendor) from public.vehicles v
+select min(trim(v.vendor)) from public.vehicles v
 where coalesce(trim(v.vendor), '') <> ''
-  and not exists (select 1 from public.cab_vendors c where lower(c.name) = lower(trim(v.vendor)));
+  and not exists (select 1 from public.cab_vendors c where lower(c.name) = lower(trim(v.vendor)))
+group by lower(trim(v.vendor));
 update public.vehicles v set vendor_id = c.id
 from public.cab_vendors c
 where v.vendor_id is null and coalesce(trim(v.vendor), '') <> '' and lower(c.name) = lower(trim(v.vendor));
