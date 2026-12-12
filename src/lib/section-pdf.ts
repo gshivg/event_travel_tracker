@@ -4,6 +4,7 @@ import { eventMeet, eventTime } from "./events";
 import { personName } from "./people";
 import { PdfReport } from "./pdf";
 import { tripTimes } from "./schedule";
+import { ourAirportLabel } from "./airports";
 import { carLabel, carVendorName, tripVendor, vendorLine, vendorTrips } from "./vendors";
 import { fmtDate, fmtDateTime, fmtLongDate, fmtTime, istDayKey } from "./time";
 import { LABELS, type Buggy, type BuggyRoute, type DignitaryContact, type Profile, type Transfer } from "./types";
@@ -206,7 +207,7 @@ export function sectionPdf(
               join(h.guest(f.dignitary_id), h.guestPhone(f.dignitary_id)),
               join(f.flight_number, f.airline),
               `${f.origin ?? "?"} -> ${f.destination ?? "?"}`,
-              join(h.place(f.airport_id), f.terminal && `T${f.terminal}`),
+              ourAirportLabel(f, w.places),
               join(f.pnr, f.seat && `Seat ${f.seat}`),
               f.live_status,
               car

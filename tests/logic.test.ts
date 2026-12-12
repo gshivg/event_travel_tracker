@@ -386,3 +386,27 @@ describe("guest 'be ready by' time", () => {
     expect(at("15:10")).toBe("15:00");
   });
 });
+
+import { airportName, ourAirportLabel } from "../src/lib/airports";
+
+describe("airport with several terminals", () => {
+  const place = (id: string, name: string, code: string | null): Place => ({ id, name, code, kind: "airport" }) as unknown as Place;
+  const places = [place("t1", "Test Intl Airport T1", "DEL"), place("t3", "Test Intl Airport T3", "DEL")];
+  const fl = (p: Partial<Flight>) => ({ direction: "arrival", origin: "BAKU", destination: "DEL", airport_id: null, terminal: null, ...p }) as Flight;
+
+  test("the terminal typed on the flight picks the place", () => {
+    expect(airportName("DEL", places, fl({ terminal: "3" }))).toBe("Test Intl Airport T3 (DEL)");
+    expect(airportName("DEL", places, fl({ terminal: "T3", airport_id: "t1" }))).toBe("Test Intl Airport T3 (DEL)");
+  });
+  test("otherwise the flight's airport, then the first with the code", () => {
+    expect(airportName("DEL", places, fl({ airport_id: "t3" }))).toBe("Test Intl Airport T3 (DEL)");
+    expect(airportName("DEL", places, fl({}))).toBe("Test Intl Airport T1 (DEL)");
+    expect(airportName("BAKU", places, fl({ terminal: "3" }))).toBe("BAKU");
+  });
+  test("departure: our end is the origin; the label doesn't repeat the terminal", () => {
+    const dep = fl({ direction: "departure", origin: "DEL", destination: "ALA", terminal: "3", airport_id: "t1" });
+    expect(airportName("DEL", places, dep)).toBe("Test Intl Airport T3 (DEL)");
+    expect(ourAirportLabel(dep, places)).toBe("Test Intl Airport T3");
+    expect(ourAirportLabel(fl({ terminal: "2", airport_id: "t1" }), places)).toBe("Test Intl Airport T1 · T2");
+  });
+});

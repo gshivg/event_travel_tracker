@@ -9,6 +9,7 @@ import { fmtDate, fmtDuration, fmtLongDate, fmtTime, istDayKey } from "./time";
 import { eventMeet } from "./events";
 import { tripVendor } from "./vendors";
 import type { Dignitary, EventItem, Flight, Place, Profile, Stay, Transfer } from "./types";
+import { airportName } from "./airports";
 
 type RGB = [number, number, number];
 
@@ -70,19 +71,16 @@ const joinDot = (...parts: (string | null | undefined | false)[]) => parts.filte
 const ms = (iso: string | null | undefined) => (iso ? +new Date(iso) : NaN);
 
 /** "Dehradun (DED)" when a place with that code is known, else the code. */
-function airportName(code: string | null, places: Place[]) {
-  if (!code) return "";
-  const p = places.find((x) => x.code?.toUpperCase() === code.toUpperCase());
-  return p ? `${p.name} (${code.toUpperCase()})` : code.toUpperCase();
-}
+/** Coordinates typed into an address are no use to a guest. */
+const looksLikeCoords = (s: string | null | undefined) => !!s && /^\s*-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+\s*$/.test(s);
 
 function flightEntry(f: Flight, places: Place[]): Entry {
   const arrival = f.direction === "arrival";
   const dep = f.scheduled_dep ?? f.estimated_dep;
   const arr = f.scheduled_arr ?? f.estimated_arr;
   const key = arrival ? arr ?? dep : dep ?? arr;
-  const from = airportName(f.origin, places);
-  const to = airportName(f.destination, places);
+  const from = airportName(f.origin, places, f);
+  const to = airportName(f.destination, places, f);
   const lines = [
     from || to ? `${from || "?"}  to  ${to || "?"}` : "",
     joinDot(dep && `Departs ${fmtTime(dep)}`, arr && `Arrives ${fmtTime(arr)}${istDayKey(arr) !== istDayKey(dep ?? arr) ? ` (${fmtDate(arr)})` : ""}`),
@@ -166,7 +164,7 @@ function stayEntries(s: Stay, w: World, cars: Transfer[]): Entry[] {
   const out: Entry[] = [];
   // Room numbers are left out on purpose: they are often not final when the itinerary is sent.
   const details = [
-    place?.address,
+    !looksLikeCoords(place?.address) && place?.address,
     place?.contact_phone && `Reception: ${place.contact_phone}`,
   ].filter(Boolean) as string[];
   if (s.check_in) {
@@ -317,13 +315,13 @@ export function itineraryPdf(
   const at = (iso: string | null | undefined) => (iso ? `${fmtDate(iso)}, ${fmtTime(iso)}` : "Time to be confirmed");
   const tiles: [string, string, string][] = [
     firstArr
-      ? ["ARRIVAL", at(firstArr.scheduled_arr ?? firstArr.estimated_arr), joinDot(firstArr.flight_number, airportName(firstArr.destination, w.places))]
+      ? ["ARRIVAL", at(firstArr.scheduled_arr ?? firstArr.estimated_arr), joinDot(firstArr.flight_number, airportName(firstArr.destination, w.places, firstArr))]
       : ["ARRIVAL", "To be confirmed", d.manage_travel ? "We will share your flight soon" : "Travelling on your own"],
     stay
       ? ["STAY", stayPlace?.name ?? "To be confirmed", stay.check_in && stay.check_out ? dayRange(stay.check_in, stay.check_out) : ""]
       : ["STAY", "To be confirmed", d.manage_stay ? "We will share your room soon" : "Arranged on your own"],
     lastDep
-      ? ["DEPARTURE", at(lastDep.scheduled_dep ?? lastDep.estimated_dep), joinDot(lastDep.flight_number, airportName(lastDep.origin, w.places))]
+      ? ["DEPARTURE", at(lastDep.scheduled_dep ?? lastDep.estimated_dep), joinDot(lastDep.flight_number, airportName(lastDep.origin, w.places, lastDep))]
       : ["DEPARTURE", "To be confirmed", d.manage_travel ? "We will share your flight soon" : "Travelling on your own"],
   ];
   const gap = 10;
