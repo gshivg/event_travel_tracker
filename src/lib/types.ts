@@ -119,7 +119,8 @@ export interface Flight {
 
 export interface Vehicle {
   id: string;
-  reg_number: string;
+  /** Optional since migration 010: a vendor's car can be added before its number is known. */
+  reg_number: string | null;
   vehicle_type: string | null;
   capacity: number | null;
   driver_name: string | null;

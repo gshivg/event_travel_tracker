@@ -4,6 +4,7 @@ import { fmtDateTime } from "@/lib/time";
 import { tripTimes } from "@/lib/schedule";
 import { PageHeader } from "@/components/ui";
 import { PrintButton } from "@/components/misc";
+import { carLabel } from "@/lib/vendors";
 
 export default async function MasterSheet() {
   await requireMember();
@@ -75,7 +76,7 @@ export default async function MasterSheet() {
                       ].filter(Boolean).join(", ");
                       return (
                         <div key={t.id}>
-                          {t.kind}: {times} · {v ? `${v.reg_number} ${v.driver_name ?? ""} ${v.driver_phone ?? ""}` : "no car"}
+                          {t.kind}: {times} · {v ? `${carLabel(v)} ${v.driver_name ?? ""} ${v.driver_phone ?? ""}` : "no car"}
                         </div>
                       );
                     })}

@@ -8,6 +8,7 @@ import { QuickSelect } from "@/components/forms";
 import { Contact } from "@/components/contact";
 import { opts } from "@/components/status";
 import { setGroupTripStatus } from "./actions";
+import { carLabel } from "@/lib/vendors";
 
 const tone = { planned: "amber", confirmed: "green", done: "neutral", cancelled: "neutral" } as const;
 
@@ -109,7 +110,7 @@ export function GroupTrips({ world, manager }: { world: World; manager: boolean 
                     <ul className="mt-1.5 space-y-1">
                       {buses.map((v) => (
                         <li key={v.id} className="flex flex-wrap items-center gap-x-3">
-                          <span className="font-medium tabular-nums">{v.reg_number}</span>
+                          <span className="font-medium tabular-nums">{carLabel(v)}</span>
                           <Contact phone={v.driver_phone} name={v.driver_name} />
                         </li>
                       ))}

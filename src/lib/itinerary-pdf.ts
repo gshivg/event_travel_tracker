@@ -121,13 +121,14 @@ function carEntry(t: Transfer, w: World, checkOut = false): Entry {
   else if (t.kind === "drop" && shown) lines.push(`Please be ready at ${fromName} by ${fmtTime(shown)}.`);
   if (t.kind === "pickup" && from && (from.kind === "airport" || from.kind === "station"))
     lines.push(landing ? `Your car will be waiting at ${from.name} when you land.` : `Your car will be waiting at ${from.name}.`);
-  // Car, driver and cab service are printed only once a car is assigned: until then the guest's
-  // contacts are our team, not the vendor, and nothing is promised about later details.
+  // With a car: car, driver and cab service. With only a vendor booked: just the vendor's name and phone.
+  const vendor = tripVendor(t, w);
   if (v) {
-    lines.push(joinDot(`Car: ${[v.vehicle_type, v.reg_number].filter(Boolean).join(", ")}`, v.driver_name && `Driver: ${v.driver_name}`, v.driver_phone));
-    const vendor = tripVendor(t, w);
+    const car = [v.vehicle_type, v.reg_number].filter(Boolean).join(", ");
+    const carLine = joinDot(car && `Car: ${car}`, v.driver_name && `Driver: ${v.driver_name}`, v.driver_phone);
+    if (carLine) lines.push(carLine);
     if (vendor) lines.push(joinDot(`Cab service: ${vendor.name}`, vendor.contact_name, vendor.phone));
-  }
+  } else if (vendor) lines.push(joinDot(`Cab service: ${vendor.name}`, vendor.phone));
   if (escort) lines.push(joinDot(`Our volunteer with you: ${personName(escort)}`, escort.phone));
   // A drop told to be ready a little later than planned also arrives that much later.
   const shift = t.kind === "drop" && shown && tt.pickup ? Math.max(0, ms(shown) - ms(tt.pickup)) : 0;

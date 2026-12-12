@@ -310,7 +310,7 @@ describe("events", () => {
   });
 });
 
-import { carVendorName, tripVendor, vendorMessage, vendorTrips } from "../src/lib/vendors";
+import { carLabel, carVendorName, tripVendor, vendorMessage, vendorTrips } from "../src/lib/vendors";
 import type { CabVendor, Vehicle } from "../src/lib/types";
 
 describe("cab vendors", () => {
@@ -357,6 +357,11 @@ describe("cab vendors", () => {
     expect(msg).toContain("Car: UK08, R, 1");
     expect(msg).toContain("please confirm");
     expect(msg.match(/Guest One/g)?.length).toBe(2);
+  });
+  test("a car without a number gets a readable label", () => {
+    expect(carLabel(car({}))).toBe("UK08");
+    expect(carLabel(car({ reg_number: null, vehicle_type: "Innova" }))).toBe("Innova, number awaited");
+    expect(carLabel(car({ reg_number: null }))).toBe("Car, number awaited");
   });
 });
 

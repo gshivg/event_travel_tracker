@@ -13,7 +13,7 @@ import { fixTransferForFlight, setTransferStatus, swapTransferRoute } from "@/ap
 import { transferLooksReversed } from "@/lib/route-check";
 import { driverMessage } from "@/lib/messages";
 import { kindForFlight, tripTimes } from "@/lib/schedule";
-import { tripVendor } from "@/lib/vendors";
+import { carLabel, tripVendor } from "@/lib/vendors";
 
 export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transfer; world: World; canEdit: boolean; showDate?: boolean }) {
   const d = world.byId.dignitary.get(t.dignitary_id);
@@ -105,7 +105,7 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {v ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Badge>{v.reg_number}</Badge>
+            <Badge>{carLabel(v)}</Badge>
             <Contact phone={v.driver_phone} name={v.driver_name} message={driverMessage(t, world)} />
           </div>
         ) : (

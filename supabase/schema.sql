@@ -235,7 +235,7 @@ create table public.flights (
 -- ---------- Road -----------------------------------------------------
 create table public.vehicles (
   id           uuid primary key default gen_random_uuid(),
-  reg_number   text not null unique,
+  reg_number   text unique,                 -- optional (010): may be unknown until the vendor sends it
   vehicle_type text,
   capacity     int,
   driver_name  text,

@@ -5,6 +5,7 @@ import { Card, PageHeader } from "@/components/ui";
 import { PrintButton } from "@/components/misc";
 import { byTime, TripTable } from "../../trip-table";
 import { GroupTripList } from "../../group-trip-list";
+import { carLabel } from "@/lib/vendors";
 
 export default async function VehicleDuty({ params }: PageProps<"/duty/vehicle/[id]">) {
   const { id } = await params;
@@ -16,7 +17,7 @@ export default async function VehicleDuty({ params }: PageProps<"/duty/vehicle/[
   return (
     <>
       <PageHeader
-        title={`Duty sheet · ${v.reg_number}`}
+        title={`Duty sheet · ${carLabel(v)}`}
         sub={`${v.driver_name ?? "Driver"} ${v.driver_phone ?? ""} · ${v.vehicle_type ?? ""} · ${world.settings.event_name}`}
         actions={<PrintButton />}
       />

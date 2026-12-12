@@ -4,7 +4,7 @@ import { eventMeet, eventTime } from "./events";
 import { personName } from "./people";
 import { PdfReport } from "./pdf";
 import { tripTimes } from "./schedule";
-import { carVendorName, tripVendor, vendorLine, vendorTrips } from "./vendors";
+import { carLabel, carVendorName, tripVendor, vendorLine, vendorTrips } from "./vendors";
 import { fmtDate, fmtDateTime, fmtLongDate, fmtTime, istDayKey } from "./time";
 import { LABELS, type Buggy, type BuggyRoute, type DignitaryContact, type Profile, type Transfer } from "./types";
 
@@ -85,7 +85,7 @@ function transferRows(w: World, list: Transfer[], h: ReturnType<typeof helpers>,
       LABELS.transferKind[t.kind],
       flight,
       `${h.place(t.from_place_id)} -> ${h.place(t.to_place_id)}${t.notes ? `\nNote: ${t.notes}` : ""}`,
-      ...(withVehicle ? [[v ? join(v.reg_number, v.driver_name, v.driver_phone) : vendor ? "CAR AWAITED" : "NOT ASSIGNED", vendor && `Vendor: ${vendorLine(vendor)}`].filter(Boolean).join("\n")] : []),
+      ...(withVehicle ? [[v ? join(carLabel(v), v.driver_name, v.driver_phone) : vendor ? "CAR AWAITED" : "NOT ASSIGNED", vendor && `Vendor: ${vendorLine(vendor)}`].filter(Boolean).join("\n")] : []),
       t.escort_id ? h.personWithPhone(w.byId.profile.get(t.escort_id)) : "",
       LABELS.transferStatus[t.status],
     ];
@@ -105,7 +105,7 @@ function groupTripTable(pdf: PdfReport, w: World, h: ReturnType<typeof helpers>)
       `${h.place(g.from_place_id)} -> ${h.place(g.to_place_id)}`,
       [
         `${g.vehicle_ids.length} of ${g.buses_needed ?? g.vehicle_ids.length} added${g.seats_each ? `, ${g.seats_each} seats each` : ""}`,
-        ...g.vehicle_ids.map((id) => w.byId.vehicle.get(id)).filter(Boolean).map((v) => join(v!.reg_number, v!.driver_name, v!.driver_phone)),
+        ...g.vehicle_ids.map((id) => w.byId.vehicle.get(id)).filter(Boolean).map((v) => join(carLabel(v!), v!.driver_name, v!.driver_phone)),
       ].join("\n"),
       [...g.incharge_ids.map((id) => h.personWithPhone(w.byId.profile.get(id))), ...g.other_incharges.map((p) => contactOf(p.name, p.phone))].filter(Boolean).join("\n"),
       [g.passengers, g.notes].filter(Boolean).join("\n"),
@@ -210,7 +210,7 @@ export function sectionPdf(
               f.pnr,
               f.live_status,
               car
-                ? join(`${dir === "arrival" ? "pickup" : "pickup at stay"} ${fmtTime(car.pickup_at)}`, v ? join(v.reg_number, v.driver_name, v.driver_phone) : "no vehicle yet")
+                ? join(`${dir === "arrival" ? "pickup" : "pickup at stay"} ${fmtTime(car.pickup_at)}`, v ? join(carLabel(v), v.driver_name, v.driver_phone) : "no vehicle yet")
                 : "NO CAR ARRANGED",
             ];
           }),
@@ -251,7 +251,7 @@ export function sectionPdf(
       pdf.table(
         ["Vehicle", "Type", "Seats", "Driver", "Phone", "Vendor", "Trips", "Notes"],
         w.vehicles.map((v) => [
-          `${v.reg_number}${v.active ? "" : " (inactive)"}`,
+          `${carLabel(v)}${v.active ? "" : " (inactive)"}`,
           v.vehicle_type,
           v.capacity,
           v.driver_name,
@@ -267,7 +267,7 @@ export function sectionPdf(
           .filter((t) => t.vehicle_id === v.id && t.status !== "cancelled")
           .sort((a, b) => (tripTimes(a, w.settings).main ?? "").localeCompare(tripTimes(b, w.settings).main ?? ""));
         if (!trips.length) continue;
-        pdf.heading(`${v.reg_number}: ${join(v.driver_name, v.driver_phone)} (${trips.length} trips)`);
+        pdf.heading(`${carLabel(v)}: ${join(v.driver_name, v.driver_phone)} (${trips.length} trips)`);
         const { head, rows } = transferRows(w, trips, h, { withDate: true, withVehicle: false });
         pdf.table(head, rows, { 0: 55 });
       }

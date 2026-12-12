@@ -1,6 +1,7 @@
 import type { World } from "./data";
 import { busyWindow, kindForFlight } from "./schedule";
 import { fmtDateTime, fmtTime } from "./time";
+import { carLabel } from "./vendors";
 import { flightLooksReversed, transferLooksReversed } from "./route-check";
 
 export type WarningLevel = "critical" | "warning" | "info";
@@ -32,7 +33,7 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
         const v = w.byId.vehicle.get(a.t.vehicle_id);
         out.push({
           level: "critical",
-          title: `Vehicle ${v?.reg_number ?? ""} double-booked`,
+          title: `Vehicle ${v ? carLabel(v) : ""} double-booked`,
           detail: `${name(a.t.dignitary_id)} (${fmtDateTime(a.t.dispatch_at ?? a.t.pickup_at)}) overlaps ${name(b.t.dignitary_id)} (${fmtDateTime(b.t.dispatch_at ?? b.t.pickup_at)})`,
           href: `/transfers/${a.t.id}`,
         });
@@ -101,7 +102,7 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
       });
     } else {
       const v = w.byId.vehicle.get(t.vehicle_id);
-      if (v && !v.driver_phone) out.push({ level: "info", title: `Driver phone missing for ${v.reg_number}`, detail: who, href: `/vehicles/${v.id}` });
+      if (v && !v.driver_phone) out.push({ level: "info", title: `Driver phone missing for ${carLabel(v)}`, detail: who, href: `/vehicles/${v.id}` });
     }
     // 4b. Type doesn't match the linked flight, or entered the wrong way round
     const tf = t.flight_id ? w.byId.flight.get(t.flight_id) : null;
@@ -170,7 +171,7 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
       if (t.t.vehicle_id && g.vehicle_ids.includes(t.t.vehicle_id) && overlap(win, t.win))
         out.push({
           level: "critical",
-          title: `Vehicle ${w.byId.vehicle.get(t.t.vehicle_id)?.reg_number ?? ""} double-booked`,
+          title: `Vehicle ${carLabel(w.byId.vehicle.get(t.t.vehicle_id))} double-booked`,
           detail: `${g.title} overlaps the trip for ${name(t.t.dignitary_id)} (${fmtDateTime(t.t.dispatch_at ?? t.t.pickup_at)})`,
           href,
         });
@@ -184,7 +185,7 @@ export function findWarnings(w: World, now = Date.now()): Warning[] {
       if (wa && wb && shared.length && overlap(wa, wb))
         out.push({
           level: "critical",
-          title: `Vehicle ${w.byId.vehicle.get(shared[0])?.reg_number ?? ""} double-booked`,
+          title: `Vehicle ${carLabel(w.byId.vehicle.get(shared[0]))} double-booked`,
           detail: `${a.title} overlaps ${b.title}`,
           href: `/vehicles/trips/${b.id}`,
         });

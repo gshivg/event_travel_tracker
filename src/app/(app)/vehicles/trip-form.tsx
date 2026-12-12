@@ -5,6 +5,7 @@ import { personName, type World } from "@/lib/data";
 import { namePhoneLines } from "@/lib/phone";
 import { toInput } from "@/lib/time";
 import { LABELS, type GroupTrip } from "@/lib/types";
+import { carLabel } from "@/lib/vendors";
 
 export function GroupTripForm({ action, g, world }: { action: (s: FormState, fd: FormData) => Promise<FormState>; g?: GroupTrip; world: World }) {
   const kinds = Object.keys(LABELS.placeKind) as (keyof typeof LABELS.placeKind)[];
@@ -93,7 +94,7 @@ export function GroupTripForm({ action, g, world }: { action: (s: FormState, fd:
               <label key={v.id} className={box}>
                 <input type="checkbox" name="vehicle_ids" value={v.id} defaultChecked={g?.vehicle_ids.includes(v.id)} />
                 <span>
-                  <span className="tabular-nums">{v.reg_number}</span>
+                  <span className="tabular-nums">{carLabel(v)}</span>
                   <span className="ml-1 text-xs text-muted">{[v.vehicle_type, v.capacity ? `${v.capacity} seats` : null, v.driver_name].filter(Boolean).join(" · ")}</span>
                 </span>
               </label>

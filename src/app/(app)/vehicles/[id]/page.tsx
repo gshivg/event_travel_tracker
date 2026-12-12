@@ -5,6 +5,7 @@ import { LinkButton, PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/forms";
 import { VehicleForm } from "../vehicle-form";
 import { deleteVehicle, saveVehicle } from "../actions";
+import { carLabel } from "@/lib/vendors";
 
 export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]">) {
   const { id } = await params;
@@ -15,7 +16,7 @@ export default async function VehiclePage({ params }: PageProps<"/vehicles/[id]"
   return (
     <div className="max-w-3xl">
       <PageHeader
-        title={v.reg_number}
+        title={carLabel(v)}
         actions={
           <>
             <LinkButton href={`/duty/vehicle/${v.id}`} size="sm">

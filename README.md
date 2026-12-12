@@ -160,6 +160,7 @@ Run each new file **once** in Supabase → SQL Editor (they are safe to run twic
 | `007_cab_vendors.sql` | **Cab vendors** on the Road transfers page: agency, contact person, phones. Each trip and each car can be linked to a vendor; the vendor shows next to the driver. Turns any old free-text vendor on cars into vendor records. |
 | `008_itinerary_contacts.sql` | **Itinerary contacts** (Settings): people printed on every guest itinerary, e.g. the student volunteer and the faculty coordinator. |
 | `009_faculty_contact.sql` | **Faculty contact** for each attendee (name and phone), besides the student liaison. Printed on their itinerary. |
+| `010_optional_car_number.sql` | **Vehicle number optional**: add a vendor's car (type, driver) before its number is known. |
 
 A fresh install only needs `schema.sql`, which already includes every migration.
 

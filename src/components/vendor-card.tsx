@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Mail } from "lucide-react";
 import type { World } from "@/lib/data";
 import type { CabVendor } from "@/lib/types";
-import { vendorMessage, vendorTrips } from "@/lib/vendors";
+import { carLabel, vendorMessage, vendorTrips } from "@/lib/vendors";
 import { nowMs } from "@/lib/time";
 import { Contact } from "./contact";
 import { Badge, LinkButton } from "./ui";
@@ -49,7 +49,7 @@ export function VendorCard({ c, world, canEdit }: { c: CabVendor; world: World; 
           </a>
         )}
       </div>
-      {cars.length > 0 && <div className="text-xs text-muted">Cars: {cars.map((v) => [v.reg_number, v.driver_name].filter(Boolean).join(" ")).join(", ")}</div>}
+      {cars.length > 0 && <div className="text-xs text-muted">Cars: {cars.map((v) => [carLabel(v), v.driver_name].filter(Boolean).join(" ")).join(", ")}</div>}
       {c.notes && <div className="whitespace-pre-line text-xs text-muted">{c.notes}</div>}
     </div>
   );

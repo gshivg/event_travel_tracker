@@ -3,6 +3,7 @@ import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { Card, CardHeader, Empty, LinkButton, PageHeader } from "@/components/ui";
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { carLabel } from "@/lib/vendors";
 
 export default async function DutyIndex() {
   const me = await requireMember();
@@ -27,7 +28,7 @@ export default async function DutyIndex() {
               <li key={v.id}>
                 <Link href={`/duty/vehicle/${v.id}`} className="flex justify-between px-4 py-2.5 text-sm hover:bg-subtle/60">
                   <span>
-                    <span className="font-medium tabular-nums">{v.reg_number}</span> <span className="text-muted">{v.driver_name}</span>
+                    <span className="font-medium tabular-nums">{carLabel(v)}</span> <span className="text-muted">{v.driver_name}</span>
                   </span>
                   <span className="text-muted">{tripCount((t) => t.vehicle_id === v.id)} trips</span>
                 </Link>

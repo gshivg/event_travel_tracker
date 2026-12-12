@@ -4,6 +4,7 @@ import { directionsHref } from "./phone";
 import { fmtDateTime, fmtTime } from "./time";
 import { tripTimes } from "./schedule";
 import type { Transfer } from "./types";
+import { carLabel } from "./vendors";
 
 /** Ready-to-send WhatsApp message for the driver. */
 export function driverMessage(t: Transfer, w: World) {
@@ -24,7 +25,7 @@ export function driverMessage(t: Transfer, w: World) {
     t.show_pickup ? `Pickup: ${fmtDateTime(tt.pickup)}` : null,
     t.show_drop && tt.drop ? `Drop: ${fmtDateTime(tt.drop)}` : null,
     t.show_dispatch ? `Leave by: ${fmtDateTime(tt.dispatch)}` : null,
-    v ? `Vehicle: ${v.reg_number}` : null,
+    v ? `Vehicle: ${carLabel(v)}` : null,
     esc ? `Escort: ${personName(esc)}${esc.phone ? ` ${esc.phone}` : ""}` : null,
     t.notes ? `Note: ${t.notes}` : null,
     directionsHref(from, to) ? `Route: ${directionsHref(from, to)}` : null,

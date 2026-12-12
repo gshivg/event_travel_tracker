@@ -6,6 +6,7 @@ import { personName } from "@/lib/data";
 import { fmtDateTime, toInput } from "@/lib/time";
 import { LABELS, type Transfer } from "@/lib/types";
 import { tripTimes } from "@/lib/schedule";
+import { carLabel } from "@/lib/vendors";
 
 function timeField(name: string, flag: string, label: string, hint: string, value: string | null | undefined, shown: boolean) {
   return (
@@ -152,7 +153,7 @@ export function TransferForm({
                 .filter((x) => x.active || x.id === v.vehicle_id)
                 .map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.reg_number} · {x.vehicle_type ?? "car"} · {x.driver_name ?? "driver ?"}
+                    {carLabel(x)} · {x.vehicle_type ?? "car"} · {x.driver_name ?? "driver ?"}
                   </option>
                 ))}
             </Select>

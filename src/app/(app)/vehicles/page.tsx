@@ -5,7 +5,7 @@ import { loadWorld } from "@/lib/data";
 import { fmtDateTime, nowMs } from "@/lib/time";
 import { tripTimes } from "@/lib/schedule";
 import { Badge, Card, Empty, LinkButton, PageHeader, Table } from "@/components/ui";
-import { carVendorName } from "@/lib/vendors";
+import { carLabel, carVendorName } from "@/lib/vendors";
 import { Contact } from "@/components/contact";
 import { GroupTrips } from "./group-trips";
 
@@ -58,10 +58,10 @@ export default async function VehiclesPage() {
                     <td>
                       {manager ? (
                         <Link href={`/vehicles/${v.id}`} className="font-medium tabular-nums hover:underline">
-                          {v.reg_number}
+                          {carLabel(v)}
                         </Link>
                       ) : (
-                        <span className="font-medium tabular-nums">{v.reg_number}</span>
+                        <span className="font-medium tabular-nums">{carLabel(v)}</span>
                       )}
                       <div className="text-xs text-muted">
                         {[v.vehicle_type, v.capacity ? `${v.capacity} seats` : null, carVendorName(v, world)].filter(Boolean).join(" · ")}

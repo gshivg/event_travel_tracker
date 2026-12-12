@@ -7,8 +7,8 @@ export function VehicleForm({ action, v, vendors }: { action: (s: FormState, fd:
   return (
     <ActionForm action={action} submitLabel={v ? "Save changes" : "Add vehicle"}>
       <FormGrid>
-        <Field label="Vehicle number">
-          <Input name="reg_number" required defaultValue={v?.reg_number} placeholder="UK 08 AB 1234" className="uppercase" />
+        <Field label="Vehicle number" hint="Leave empty if the vendor hasn't sent it yet">
+          <Input name="reg_number" defaultValue={v?.reg_number ?? ""} placeholder="UK 08 AB 1234" className="uppercase" />
         </Field>
         <Field label="Type">
           <Input name="vehicle_type" list="vtypes" defaultValue={v?.vehicle_type ?? ""} placeholder="Innova Crysta" />

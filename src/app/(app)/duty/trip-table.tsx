@@ -3,7 +3,7 @@ import { personName } from "@/lib/data";
 import { fmtDate, fmtTime } from "@/lib/time";
 import { LABELS, type Transfer } from "@/lib/types";
 import { tripTimes } from "@/lib/schedule";
-import { tripVendor, vendorLine } from "@/lib/vendors";
+import { carLabel, tripVendor, vendorLine } from "@/lib/vendors";
 
 /** Plain, print-friendly list of trips. */
 export function TripTable({ trips, world, show }: { trips: Transfer[]; world: World; show: "driver" | "escort" }) {
@@ -65,7 +65,7 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
                   )
                 ) : v ? (
                   <>
-                    {v.reg_number}
+                    {carLabel(v)}
                     <div className="text-xs">
                       {v.driver_name} <span className="tabular-nums">{v.driver_phone}</span>
                     </div>

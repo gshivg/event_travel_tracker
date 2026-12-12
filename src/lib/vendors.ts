@@ -5,6 +5,12 @@ import { LABELS, type CabVendor, type Transfer, type Vehicle } from "./types";
 
 type W = Pick<World, "byId" | "settings">;
 
+/** How to name a car on screen: its number, or "Innova, number awaited" while the vendor hasn't sent one. */
+export function carLabel(v: Pick<Vehicle, "reg_number" | "vehicle_type"> | null | undefined): string {
+  if (!v) return "";
+  return v.reg_number || `${v.vehicle_type || "Car"}, number awaited`;
+}
+
 /** The vendor a car belongs to (a vendor record, else the old free-text name). */
 export function carVendorName(v: Vehicle | null | undefined, w: Pick<World, "byId">): string | null {
   if (!v) return null;

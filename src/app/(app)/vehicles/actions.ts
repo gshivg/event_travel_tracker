@@ -21,10 +21,15 @@ export async function saveVehicle(id: string | null, _: FormState, fd: FormData)
     // After migration 007 the form picks a vendor record; before it, the vendor is typed.
     ...(fd.has("vendor_id") ? { vendor_id: str(fd, "vendor_id"), vendor: null } : { vendor: str(fd, "vendor") }),
   };
-  if (!row.reg_number) return { error: "Vehicle number is required." };
+  const vendorSet = "vendor_id" in row ? !!row.vendor_id : !!row.vendor;
+  if (!row.reg_number && !row.vehicle_type && !row.driver_name && !row.driver_phone && !vendorSet)
+    return { error: "Give at least a vehicle number, a type, a driver or a cab vendor." };
   const res = id
     ? await supabase.from("vehicles").update(row).eq("id", id).select("id").single()
     : await supabase.from("vehicles").insert(row).select("id").single();
+  // Before migration 010 the number is still required by the database.
+  if (res.error?.code === "23502" && !row.reg_number)
+    return { error: "Saving a car without a number needs a database update: an admin runs supabase/migrations/010_optional_car_number.sql (Supabase → SQL Editor). Until then, enter the number." };
   if (res.error) return { error: friendly(res.error) };
   revalidatePath("/", "layout");
   redirect("/vehicles");

@@ -7,6 +7,7 @@ import { flightTime, tripTimes } from "@/lib/schedule";
 import { fmtLongDate, fmtTime, istDayKey, nowMs } from "@/lib/time";
 import { Card, Empty, PageHeader, cx } from "@/components/ui";
 import { AutoRefresh, PrintButton } from "@/components/misc";
+import { carLabel } from "@/lib/vendors";
 
 type Ev = { at: string; icon: typeof Car; title: string; detail: string; href: string; tone?: "danger" | "warn" | "muted" };
 
@@ -32,7 +33,7 @@ export default async function TimelinePage({ searchParams }: PageProps<"/timelin
   for (const t of world.transfers) {
     if (t.status === "cancelled") continue;
     const v = t.vehicle_id ? world.byId.vehicle.get(t.vehicle_id) : null;
-    const car = v ? `${v.reg_number}${v.driver_name ? ` (${v.driver_name})` : ""}` : "no car yet";
+    const car = v ? `${carLabel(v)}${v.driver_name ? ` (${v.driver_name})` : ""}` : "no car yet";
     const tt = tripTimes(t, world.settings);
     if (t.show_dispatch && t.dispatch_at)
       events.push({
