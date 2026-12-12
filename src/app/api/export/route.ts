@@ -66,8 +66,8 @@ export async function GET(request: NextRequest) {
     addSheet(
       wb,
       "Flights",
-      ["Guest", "Direction", "Flight", "Airline", "From", "To", "Our airport", "Terminal", "Departs", "Lands", "Expected dep", "Expected arr", "Live status", "PNR"],
-      world.flights.map((f) => [g(f.dignitary_id), LABELS.direction[f.direction], f.flight_number, f.airline, f.origin, f.destination, pl(f.airport_id), f.terminal, when(f.scheduled_dep), when(f.scheduled_arr), when(f.estimated_dep), when(f.estimated_arr), f.live_status, f.pnr]),
+      ["Guest", "Direction", "Flight", "Airline", "From", "To", "Our airport", "Terminal", "Departs", "Lands", "Expected dep", "Expected arr", "Live status", "PNR", "Seat"],
+      world.flights.map((f) => [g(f.dignitary_id), LABELS.direction[f.direction], f.flight_number, f.airline, f.origin, f.destination, pl(f.airport_id), f.terminal, when(f.scheduled_dep), when(f.scheduled_arr), when(f.estimated_dep), when(f.estimated_arr), f.live_status, f.pnr, f.seat]),
     );
     addSheet(
       wb,

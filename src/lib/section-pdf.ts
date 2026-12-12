@@ -196,7 +196,7 @@ export function sectionPdf(
           .sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
         pdf.heading(`${dir === "arrival" ? "Arrivals" : "Departures"} (${list.length})`);
         pdf.table(
-          [dir === "arrival" ? "Lands" : "Departs", "Guest", "Flight", "From -> To", "Airport", "PNR", "Status", "Car"],
+          [dir === "arrival" ? "Lands" : "Departs", "Guest", "Flight", "From -> To", "Airport", "PNR / seat", "Status", "Car"],
           list.map(({ f, at }) => {
             const scheduled = dir === "arrival" ? f.scheduled_arr : f.scheduled_dep;
             const car = w.transfers.find((t) => t.flight_id === f.id && t.status !== "cancelled");
@@ -207,7 +207,7 @@ export function sectionPdf(
               join(f.flight_number, f.airline),
               `${f.origin ?? "?"} -> ${f.destination ?? "?"}`,
               join(h.place(f.airport_id), f.terminal && `T${f.terminal}`),
-              f.pnr,
+              join(f.pnr, f.seat && `Seat ${f.seat}`),
               f.live_status,
               car
                 ? join(`${dir === "arrival" ? "pickup" : "pickup at stay"} ${fmtTime(car.pickup_at)}`, v ? join(carLabel(v), v.driver_name, v.driver_phone) : "no vehicle yet")

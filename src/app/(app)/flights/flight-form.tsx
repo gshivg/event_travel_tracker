@@ -69,6 +69,11 @@ export function FlightForm({ action, world, f, defaults = {} }: { action: (s: Fo
           <Field label="PNR">
             <Input name="pnr" defaultValue={v.pnr ?? ""} className="uppercase" />
           </Field>
+          {world.seatReady && (
+            <Field label="Seat number">
+              <Input name="seat" defaultValue={v.seat ?? ""} placeholder="12A" className="uppercase" />
+            </Field>
+          )}
           <Field label={f?.ticket_path ? "Replace ticket (PDF/image, max 4 MB)" : "Ticket (PDF/image, max 4 MB)"}>
             <Input type="file" name="ticket" accept="application/pdf,image/*" className="h-auto py-1.5" />
           </Field>

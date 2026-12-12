@@ -29,6 +29,8 @@ export async function saveFlight(id: string | null, _: FormState, fd: FormData):
     scheduled_arr: dt(fd, "scheduled_arr"),
     pnr: str(fd, "pnr"),
     notes: str(fd, "notes"),
+    // Only after migration 011 does the form send a seat.
+    ...(fd.has("seat") ? { seat: str(fd, "seat")?.toUpperCase().replace(/\s+/g, "") ?? null } : {}),
   };
   if (!row.dignitary_id) return { error: "Choose a dignitary." };
   if (!row.flight_number) return { error: "Flight number is required." };

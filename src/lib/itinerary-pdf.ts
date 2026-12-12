@@ -86,7 +86,7 @@ function flightEntry(f: Flight, places: Place[]): Entry {
   const lines = [
     from || to ? `${from || "?"}  to  ${to || "?"}` : "",
     joinDot(dep && `Departs ${fmtTime(dep)}`, arr && `Arrives ${fmtTime(arr)}${istDayKey(arr) !== istDayKey(dep ?? arr) ? ` (${fmtDate(arr)})` : ""}`),
-    joinDot(f.terminal && `Terminal ${f.terminal}`, f.pnr && `PNR ${f.pnr}`),
+    joinDot(f.terminal && `Terminal ${f.terminal}`, f.pnr && `PNR ${f.pnr}`, f.seat && `Seat ${f.seat}`),
   ];
   const est = arrival ? f.estimated_arr : f.estimated_dep;
   const sched = arrival ? f.scheduled_arr : f.scheduled_dep;

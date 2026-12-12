@@ -44,7 +44,7 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
                 {f && (
                   <div className="text-xs text-muted">
                     {f.flight_number}
-                    {f.terminal ? ` T${f.terminal}` : ""} · {f.direction === "arrival" ? `lands ${fmtTime(f.estimated_arr ?? f.scheduled_arr)}` : `departs ${fmtTime(f.estimated_dep ?? f.scheduled_dep)}`}
+                    {f.terminal ? ` T${f.terminal}` : ""}{f.seat ? ` · seat ${f.seat}` : ""} · {f.direction === "arrival" ? `lands ${fmtTime(f.estimated_arr ?? f.scheduled_arr)}` : `departs ${fmtTime(f.estimated_dep ?? f.scheduled_dep)}`}
                   </div>
                 )}
                 {t.notes && <div className="text-xs text-muted">{t.notes}</div>}

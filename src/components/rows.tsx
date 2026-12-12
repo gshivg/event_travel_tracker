@@ -46,6 +46,7 @@ export function FlightRow({ f, world, showGuest = true }: { f: Flight; world: Wo
           {f.origin ?? "?"} → {f.destination ?? "?"}
           {airport ? ` · ${airport.code ?? airport.name}` : ""}
           {f.terminal ? ` T${f.terminal}` : ""}
+          {f.seat ? ` · Seat ${f.seat}` : ""}
         </div>
         <div className="text-xs tabular-nums text-muted">
           {f.direction === "arrival" ? "Lands " : "Departs "}

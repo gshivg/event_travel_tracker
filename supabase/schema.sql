@@ -226,6 +226,7 @@ create table public.flights (
   live_status      text,
   live_checked_at  timestamptz,
   pnr              text,
+  seat             text,                 -- 011
   ticket_path      text,
   notes            text,
   created_at       timestamptz not null default now(),

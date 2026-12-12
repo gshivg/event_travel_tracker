@@ -113,6 +113,8 @@ export interface Flight {
   live_status: string | null;
   live_checked_at: string | null;
   pnr: string | null;
+  /** Seat number, e.g. 12A (migration 011). */
+  seat?: string | null;
   ticket_path: string | null;
   notes: string | null;
 }

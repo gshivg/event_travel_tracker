@@ -59,6 +59,7 @@ export default async function FlightPage({ params }: PageProps<"/flights/[id]">)
           <KV k="Last checked">{f.live_checked_at ? relative(f.live_checked_at) : "never"}</KV>
           <KV k="Terminal">{f.terminal}</KV>
           <KV k="PNR">{f.pnr}</KV>
+          {world.seatReady && <KV k="Seat">{f.seat}</KV>}
         </dl>
         <div className="flex flex-wrap items-center gap-4 border-t border-border px-4 py-3">
           <ExtLink href={flightTrackerHref(f.flight_number)}>Track on Flightradar24</ExtLink>
