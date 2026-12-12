@@ -121,13 +121,13 @@ function carEntry(t: Transfer, w: World, checkOut = false): Entry {
   else if (t.kind === "drop" && shown) lines.push(`Please be ready at ${fromName} by ${fmtTime(shown)}.`);
   if (t.kind === "pickup" && from && (from.kind === "airport" || from.kind === "station"))
     lines.push(landing ? `Your car will be waiting at ${from.name} when you land.` : `Your car will be waiting at ${from.name}.`);
+  // Car, driver and cab service are printed only once a car is assigned: until then the guest's
+  // contacts are our team, not the vendor, and nothing is promised about later details.
   if (v) {
     lines.push(joinDot(`Car: ${[v.vehicle_type, v.reg_number].filter(Boolean).join(", ")}`, v.driver_name && `Driver: ${v.driver_name}`, v.driver_phone));
-  } else {
-    lines.push("Car and driver: details will be shared before you travel.");
+    const vendor = tripVendor(t, w);
+    if (vendor) lines.push(joinDot(`Cab service: ${vendor.name}`, vendor.contact_name, vendor.phone));
   }
-  const vendor = tripVendor(t, w);
-  if (vendor) lines.push(joinDot(`Cab service: ${vendor.name}`, vendor.contact_name, vendor.phone));
   if (escort) lines.push(joinDot(`Our volunteer with you: ${personName(escort)}`, escort.phone));
   // A drop told to be ready a little later than planned also arrives that much later.
   const shift = t.kind === "drop" && shown && tt.pickup ? Math.max(0, ms(shown) - ms(tt.pickup)) : 0;
@@ -471,7 +471,7 @@ export function itineraryPdf(
     }
   }
   for (const t of cars) {
-    const c = tripVendor(t, w);
+    const c = t.vehicle_id ? tripVendor(t, w) : null; // only for a trip whose car is assigned
     if (c && !seen.has(`c${c.id}`)) {
       seen.add(`c${c.id}`);
       contacts.push({ role: "CAB SERVICE", name: `${c.name}${c.contact_name ? ` (${c.contact_name})` : ""}`, phone: [c.phone, c.alt_phone].filter(Boolean).join(" / ") });
@@ -512,7 +512,6 @@ export function itineraryPdf(
   const notes = [
     "All times are Indian Standard Time (IST).",
     "If your plans or flights change, please let your liaison know so we can update your car and room.",
-    ...(cars.some((t) => !t.vehicle_id) ? ["Car and driver details that are not shown yet will be shared before you travel."] : []),
     ...(d.diet ? [`Dietary preference noted: ${d.diet}.`] : []),
     ...(tickets.length ? [`Your flight ticket${tickets.length > 1 ? "s are" : " is"} attached after this itinerary (${tickets.join(", ")}).`] : []),
   ];
