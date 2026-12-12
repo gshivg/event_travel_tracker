@@ -41,6 +41,7 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
               {leaveCol && <td className="tabular-nums">{t.show_dispatch ? fmtTime(tt.dispatch) : ""}</td>}
               <td>
                 <div className="font-medium">{d?.full_name}</div>
+                {world.guestPhone.get(t.dignitary_id) && <div className="text-xs tabular-nums">{world.guestPhone.get(t.dignitary_id)}</div>}
                 {f && (
                   <div className="text-xs text-muted">
                     {f.flight_number}

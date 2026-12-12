@@ -28,6 +28,8 @@ export interface World {
   facultyReady: boolean;
   /** Migration 011 run: flights have a seat number. */
   seatReady: boolean;
+  /** Guest phone numbers, by attendee id. Row-level security limits these to coordinators, the guest's liaison and escorts. */
+  guestPhone: Map<string, string>;
   settings: Settings;
   byId: {
     dignitary: Map<string, Dignitary>;
@@ -44,7 +46,7 @@ const index = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [
 /** The whole event fits comfortably in memory (≈50 guests), so pages load everything once per request. */
 export const loadWorld = cache(async (): Promise<World> => {
   const supabase = await getSupabase();
-  const [d, s, f, t, v, p, pr, tk, st, gt, ev, cv, fc, fs] = await Promise.all([
+  const [d, s, f, t, v, p, pr, tk, st, gt, ev, cv, fc, fs, gc] = await Promise.all([
     supabase.from("dignitaries").select("*").order("full_name"),
     supabase.from("stays").select("*").order("check_in", { nullsFirst: false }),
     supabase.from("flights").select("*").order("scheduled_arr", { nullsFirst: false }),
@@ -59,6 +61,7 @@ export const loadWorld = cache(async (): Promise<World> => {
     supabase.from("cab_vendors").select("*").order("name"),
     supabase.from("dignitaries").select("faculty_name").limit(1),
     supabase.from("flights").select("seat").limit(1),
+    supabase.from("dignitary_contacts").select("dignitary_id, phone"),
   ]);
   const world = {
     dignitaries: (d.data ?? []) as Dignitary[],
@@ -77,6 +80,7 @@ export const loadWorld = cache(async (): Promise<World> => {
     vendorsReady: !cv.error,
     facultyReady: !fc.error,
     seatReady: !fs.error,
+    guestPhone: new Map(((gc.data ?? []) as { dignitary_id: string; phone: string | null }[]).filter((c) => c.phone).map((c) => [c.dignitary_id, c.phone!])),
     itineraryContactsReady: !!st.data && "itinerary_contacts" in st.data,
     settings: { ...DEFAULT_SETTINGS, ...((st.data as Partial<Settings>) ?? {}) },
   };

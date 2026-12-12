@@ -1,5 +1,5 @@
 import type { World } from "./data";
-import { personName } from "./data";
+import { personName } from "./people";
 import { directionsHref } from "./phone";
 import { fmtDateTime, fmtTime } from "./time";
 import { tripTimes } from "./schedule";
@@ -19,6 +19,7 @@ export function driverMessage(t: Transfer, w: World) {
   const lines = [
     `*${w.settings.event_name} – ${t.kind === "pickup" ? "Airport pickup" : t.kind === "drop" ? "Airport drop" : "Trip"}*`,
     `Guest: ${d?.full_name ?? ""}${d?.designation ? ` (${d.designation})` : ""}`,
+    w.guestPhone.get(t.dignitary_id) ? `Guest phone: ${w.guestPhone.get(t.dignitary_id)}` : null,
     f ? `Flight: ${f.flight_number}${f.terminal ? `, Terminal ${f.terminal}` : ""}${landing ? `, lands ${fmtTime(landing)}` : ""}` : null,
     `From: ${from?.name ?? ""}`,
     `To: ${to?.name ?? ""}`,

@@ -18,7 +18,7 @@ export default async function VehicleDuty({ params }: PageProps<"/duty/vehicle/[
     <>
       <PageHeader
         title={`Duty sheet · ${carLabel(v)}`}
-        sub={`${v.driver_name ?? "Driver"} ${v.driver_phone ?? ""} · ${v.vehicle_type ?? ""} · ${world.settings.event_name}`}
+        sub={[[v.driver_name ?? "Driver", v.driver_phone].filter(Boolean).join(" "), v.vehicle_type, world.settings.event_name].filter(Boolean).join(" · ")}
         actions={<PrintButton />}
       />
       <Card className="print-plain p-4">
@@ -27,7 +27,7 @@ export default async function VehicleDuty({ params }: PageProps<"/duty/vehicle/[
       <div className="mt-6">
         <GroupTripList title="Group trips" trips={world.groupTrips.filter((g) => g.vehicle_ids.includes(id) && g.status !== "cancelled")} world={world} />
       </div>
-      <p className="mt-4 text-xs text-muted">All times IST. Please leave at the &quot;Leave by&quot; time and call the escort if anything changes.</p>
+      <p className="mt-4 text-xs text-muted">All times IST. Please leave at the &quot;Leave by&quot; time and call the guest or the escort if anything changes.</p>
     </>
   );
 }

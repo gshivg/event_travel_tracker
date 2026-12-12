@@ -3,7 +3,7 @@ import { fmtDateTime, fmtTime } from "./time";
 import { tripTimes } from "./schedule";
 import { LABELS, type CabVendor, type Transfer, type Vehicle } from "./types";
 
-type W = Pick<World, "byId" | "settings">;
+type W = Pick<World, "byId" | "settings"> & Partial<Pick<World, "guestPhone">>;
 
 /** How to name a car on screen: its number, or "Innova, number awaited" while the vendor hasn't sent one. */
 export function carLabel(v: Pick<Vehicle, "reg_number" | "vehicle_type"> | null | undefined): string {
@@ -54,7 +54,7 @@ export function vendorMessage(c: CabVendor, w: W & Pick<World, "transfers">, now
         `${i + 1}. ${fmtDateTime(tt.pickup ?? tt.dispatch)}: ${LABELS.transferKind[t.kind]}`,
         t.show_dispatch && tt.dispatch ? `   Car leaves by ${fmtTime(tt.dispatch)}` : null,
         `   ${place(t.from_place_id)} -> ${place(t.to_place_id)}`,
-        `   Guest: ${d?.full_name ?? ""}${f ? ` · ${f.flight_number}${landing ? ` lands ${fmtTime(landing)}` : ""}` : ""}`,
+        `   Guest: ${[d?.full_name, w.guestPhone?.get(t.dignitary_id)].filter(Boolean).join(", ")}${f ? ` · ${f.flight_number}${landing ? ` lands ${fmtTime(landing)}` : ""}` : ""}`,
         v ? `   Car: ${[v.reg_number, v.driver_name, v.driver_phone].filter(Boolean).join(", ")}` : "   *Car and driver: please confirm*",
       ]
         .filter(Boolean)

@@ -39,6 +39,11 @@ export function TransferCard({ t, world, canEdit, showDate = true }: { t: Transf
           <Link href={`/transfers/${t.id}`} className="font-medium hover:underline">
             {d?.full_name ?? "Guest"}
           </Link>
+          {world.guestPhone.get(t.dignitary_id) && (
+            <a href={`tel:${world.guestPhone.get(t.dignitary_id)}`} className="ml-2 text-xs tabular-nums text-muted hover:underline">
+              {world.guestPhone.get(t.dignitary_id)}
+            </a>
+          )}
           <span className="ml-2 text-xs text-muted">{LABELS.transferKind[t.kind]}</span>
           {f && (
             <span className="ml-2 text-xs text-muted">

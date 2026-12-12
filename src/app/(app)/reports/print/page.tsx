@@ -39,6 +39,7 @@ export default async function MasterSheet() {
                   <td>{i + 1}</td>
                   <td>
                     <b>{d.full_name}</b>
+                    {world.guestPhone.get(d.id) && <div className="tabular-nums">{world.guestPhone.get(d.id)}</div>}
                     <div>{[d.designation, d.organization].filter(Boolean).join(", ")}</div>
                     {d.category && <div className="text-muted">{d.category}</div>}
                   </td>
