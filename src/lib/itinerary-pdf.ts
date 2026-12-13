@@ -69,6 +69,8 @@ export function guestReadyTime(iso: string): string {
 
 const joinDot = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join("  ·  ");
 const ms = (iso: string | null | undefined) => (iso ? +new Date(iso) : NaN);
+/** "A  to  B", or just the end that is known. Nothing when neither is entered. */
+const route = (from?: string | null, to?: string | null) => (from && to ? `${from}  to  ${to}` : from ? `From ${from}` : to ? `To ${to}` : "");
 
 /** "Dehradun (DED)" when a place with that code is known, else the code. */
 /** Coordinates typed into an address are no use to a guest. */
@@ -82,7 +84,7 @@ function flightEntry(f: Flight, places: Place[]): Entry {
   const from = airportName(f.origin, places, f);
   const to = airportName(f.destination, places, f);
   const lines = [
-    from || to ? `${from || "?"}  to  ${to || "?"}` : "",
+    route(from, to),
     joinDot(dep && `Departs ${fmtTime(dep)}`, arr && `Arrives ${fmtTime(arr)}${istDayKey(arr) !== istDayKey(dep ?? arr) ? ` (${fmtDate(arr)})` : ""}`),
     joinDot(f.terminal && `Terminal ${f.terminal}`, f.pnr && `PNR ${f.pnr}`, f.seat && `Seat ${f.seat}`),
   ];
@@ -94,7 +96,7 @@ function flightEntry(f: Flight, places: Place[]): Entry {
   return {
     sort: ms(key),
     time: key ? fmtTime(key) : "",
-    timeLabel: arrival ? "arrives" : "departs",
+    timeLabel: key ? (arrival ? "arrives" : "departs") : "",
     tag: arrival ? "ARRIVAL FLIGHT" : "DEPARTURE FLIGHT",
     title: joinDot(`Flight ${f.flight_number}`, f.airline),
     lines: lines.filter(Boolean),
@@ -114,9 +116,8 @@ function carEntry(t: Transfer, w: World, checkOut = false): Entry {
   const landing = t.kind === "pickup" && f?.direction === "arrival" ? f.scheduled_arr ?? f.estimated_arr : null;
   const shown = landing ?? (t.kind === "drop" && tt.pickup ? guestReadyTime(tt.pickup) : tt.pickup);
   const lines: string[] = [];
-  const fromName = from?.name ?? "the pickup point";
-  if (checkOut && shown) lines.push(`Please check out of ${fromName} and be ready by ${fmtTime(shown)}.`);
-  else if (t.kind === "drop" && shown) lines.push(`Please be ready at ${fromName} by ${fmtTime(shown)}.`);
+  if (checkOut && shown) lines.push(`Please check out${from ? ` of ${from.name}` : ""} and be ready by ${fmtTime(shown)}.`);
+  else if (t.kind === "drop" && shown) lines.push(`Please be ready${from ? ` at ${from.name}` : ""} by ${fmtTime(shown)}.`);
   if (t.kind === "pickup" && from && (from.kind === "airport" || from.kind === "station"))
     lines.push(landing ? `Your car will be waiting at ${from.name} when you land.` : `Your car will be waiting at ${from.name}.`);
   // With a car: car, driver and cab service. With only a vendor booked: just the vendor's name and phone.
@@ -134,7 +135,7 @@ function carEntry(t: Transfer, w: World, checkOut = false): Entry {
   if (reach) {
     // Rounded up to 5 minutes: it is an estimate for the guest, not a schedule.
     const r = new Date(Math.ceil((ms(reach) + shift) / 300_000) * 300_000).toISOString();
-    lines.push(`${t.kind === "drop" ? "Reach" : "Arrive at"} ${to?.name ?? "destination"} by about ${fmtTime(r)}`);
+    lines.push(to ? `${t.kind === "drop" ? "Reach" : "Arrive at"} ${to.name} by about ${fmtTime(r)}` : `Arrive by about ${fmtTime(r)}`);
   } else if (t.travel_min != null) {
     lines.push(`Drive about ${fmtDuration(Math.max(5, Math.round(t.travel_min / 5) * 5))}`);
   }
@@ -143,9 +144,9 @@ function carEntry(t: Transfer, w: World, checkOut = false): Entry {
     // Just after the flight it meets, when shown at the landing time.
     sort: landing ? ms(landing) + 1 : ms(shown ?? tt.pickup),
     time: shown ? fmtTime(shown) : "",
-    timeLabel: checkOut ? "check-out" : "pickup",
+    timeLabel: shown ? (checkOut ? "check-out" : "pickup") : "",
     tag: checkOut ? `CHECK-OUT & ${kindTag}` : kindTag,
-    title: `${from?.name ?? "Pickup point to be confirmed"}  to  ${to?.name ?? "destination to be confirmed"}`,
+    title: route(from?.name, to?.name) || (t.kind === "pickup" ? "Airport pickup" : t.kind === "drop" ? "Airport drop" : "Car"),
     lines: lines.filter(Boolean),
   };
 }
@@ -160,7 +161,7 @@ function checkOutCar(s: Stay, cars: Transfer[]): Transfer | undefined {
 
 function stayEntries(s: Stay, w: World, cars: Transfer[]): Entry[] {
   const place = s.place_id ? w.byId.place.get(s.place_id) : null;
-  const name = place?.name ?? "Accommodation to be confirmed";
+  const name = place?.name ?? "Your accommodation";
   const out: Entry[] = [];
   // Room numbers are left out on purpose: they are often not final when the itinerary is sent.
   const details = [
@@ -312,20 +313,20 @@ export function itineraryPdf(
     .sort((a, b) => ms(b.scheduled_dep ?? b.estimated_dep) - ms(a.scheduled_dep ?? a.estimated_dep))[0];
   const stay = [...stays].sort((a, b) => ms(a.check_in) - ms(b.check_in))[0];
   const stayPlace = stay?.place_id ? w.byId.place.get(stay.place_id) : null;
-  const at = (iso: string | null | undefined) => (iso ? `${fmtDate(iso)}, ${fmtTime(iso)}` : "Time to be confirmed");
-  const tiles: [string, string, string][] = [
-    firstArr
-      ? ["ARRIVAL", at(firstArr.scheduled_arr ?? firstArr.estimated_arr), joinDot(firstArr.flight_number, airportName(firstArr.destination, w.places, firstArr))]
-      : ["ARRIVAL", "To be confirmed", d.manage_travel ? "We will share your flight soon" : "Travelling on your own"],
-    stay
-      ? ["STAY", stayPlace?.name ?? "To be confirmed", stay.check_in && stay.check_out ? dayRange(stay.check_in, stay.check_out) : ""]
-      : ["STAY", "To be confirmed", d.manage_stay ? "We will share your room soon" : "Arranged on your own"],
-    lastDep
-      ? ["DEPARTURE", at(lastDep.scheduled_dep ?? lastDep.estimated_dep), joinDot(lastDep.flight_number, airportName(lastDep.origin, w.places, lastDep))]
-      : ["DEPARTURE", "To be confirmed", d.manage_travel ? "We will share your flight soon" : "Travelling on your own"],
-  ];
+  // Only what is entered: a tile with nothing known is left out, and so is a missing time or airport.
+  const flightTile = (label: string, f: Flight | undefined, iso: string | null | undefined, code: string | null): [string, string, string] | null => {
+    if (!f) return null;
+    const airport = airportName(code, w.places, f);
+    return iso ? [label, `${fmtDate(iso)}, ${fmtTime(iso)}`, joinDot(f.flight_number, airport)] : [label, f.flight_number, airport];
+  };
+  const stayDates = stay?.check_in && stay.check_out ? dayRange(stay.check_in, stay.check_out) : "";
+  const tiles = [
+    flightTile("ARRIVAL", firstArr, firstArr?.scheduled_arr ?? firstArr?.estimated_arr, firstArr?.destination ?? null),
+    stayPlace ? (["STAY", stayPlace.name, stayDates] as [string, string, string]) : stayDates ? (["STAY", stayDates, ""] as [string, string, string]) : null,
+    flightTile("DEPARTURE", lastDep, lastDep?.scheduled_dep ?? lastDep?.estimated_dep, lastDep?.origin ?? null),
+  ].filter((t): t is [string, string, string] => !!t && !!t[1]);
   const gap = 10;
-  const tileW = (PAGE_W - 2 * M - 2 * gap) / 3;
+  const tileW = (PAGE_W - 2 * M - (Math.max(tiles.length, 1) - 1) * gap) / Math.max(tiles.length, 1);
   const tileH = 66;
   tiles.forEach(([label, main, sub], i) => {
     const x = M + i * (tileW + gap);
@@ -343,7 +344,7 @@ export function itineraryPdf(
     font("normal", 8.5);
     doc.text(doc.splitTextToSize(pdfText(sub), tileW - 22).slice(0, 2), x + 13, y + 47);
   });
-  y += tileH + 30;
+  if (tiles.length) y += tileH + 30;
 
   // ---- Page furniture for later pages ----
   const contHeader = () => {
@@ -373,13 +374,7 @@ export function itineraryPdf(
   };
 
   // ---- Journey ----
-  sectionTitle("YOUR JOURNEY");
-  if (!entries.length) {
-    color(BRAND.muted);
-    font("normal", 10);
-    text("Your travel and stay details will be shared here soon.", M, y);
-    y += 24;
-  }
+  if (entries.length) sectionTitle("YOUR JOURNEY");
   const days = new Map<string, Entry[]>();
   for (const e of entries.sort((a, b) => (Number.isNaN(a.sort) ? Infinity : a.sort) - (Number.isNaN(b.sort) ? Infinity : b.sort))) {
     const key = Number.isNaN(e.sort) ? "zzzz" : istDayKey(new Date(e.sort));
@@ -394,7 +389,7 @@ export function itineraryPdf(
       const lines: string[] = e.lines.flatMap((l) => doc.splitTextToSize(pdfText(l), BODY_W) as string[]);
       return { e, title, lines, h: 12 + title.length * 13 + lines.length * 12 + 14 };
     });
-    const dayLabel = key === "zzzz" ? "Date to be confirmed" : fmtLongDate(new Date(list[0].sort).toISOString());
+    const dayLabel = key === "zzzz" ? "Also planned" : fmtLongDate(new Date(list[0].sort).toISOString());
     const dayBar = (label: string) => {
       fill(BRAND.tint);
       doc.rect(M, y - 13, PAGE_W - 2 * M, 20, "F");
@@ -510,10 +505,10 @@ export function itineraryPdf(
       text(c.role, x + 12, y + 14, { charSpace: 0.9 });
       color(BRAND.ink);
       font("bold", 10);
-      text(doc.splitTextToSize(pdfText(c.name), cw - 24)[0], x + 12, y + 28);
+      if (c.name) text(doc.splitTextToSize(pdfText(c.name), cw - 24)[0], x + 12, y + 28);
       color(BRAND.navy);
-      font("normal", 9.5);
-      text(c.phone || "-", x + 12, y + 40);
+      font(c.name ? "normal" : "bold", c.name ? 9.5 : 10);
+      if (c.phone) text(c.phone, x + 12, c.name ? y + 40 : y + 28);
       if (i % 2 === 1 || i === contacts.length - 1) y += ch + gap;
     });
   }
