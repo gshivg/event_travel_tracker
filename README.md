@@ -162,6 +162,7 @@ Run each new file **once** in Supabase → SQL Editor (they are safe to run twic
 | `009_faculty_contact.sql` | **Faculty contact** for each attendee (name and phone), besides the student liaison. Printed on their itinerary. |
 | `010_optional_car_number.sql` | **Vehicle number optional**: add a vendor's car (type, driver) before its number is known. |
 | `011_flight_seat.sql` | **Seat number** on each flight, printed on the guest's itinerary and the flights PDF. |
+| `012_add_member_without_signup.sql` | **Add team members without sign-up** (Team page): name and phone, email optional. They appear in every picker and get a duty sheet. |
 
 A fresh install only needs `schema.sql`, which already includes every migration.
 

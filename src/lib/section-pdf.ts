@@ -1,7 +1,7 @@
 import "server-only";
 import type { World } from "./data";
 import { eventMeet, eventTime } from "./events";
-import { personName } from "./people";
+import { noLogin, personName } from "./people";
 import { PdfReport } from "./pdf";
 import { tripTimes } from "./schedule";
 import { ourAirportLabel } from "./airports";
@@ -372,7 +372,7 @@ export function sectionPdf(
           personName(p),
           LABELS.role[p.role],
           p.phone,
-          p.email,
+          noLogin(p.email) ? "" : p.email,
           w.transfers.filter((t) => t.escort_id === p.id && t.status !== "cancelled" && t.status !== "completed").length || "",
           w.tasks.filter((t) => t.assignee_id === p.id && t.status !== "done").length || "",
         ]),

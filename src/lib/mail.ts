@@ -14,7 +14,7 @@ export function appUrl() {
 }
 
 export async function sendMail(to: string | null | undefined, subject: string, text: string, link?: string) {
-  if (!to || !mailEnabled()) return;
+  if (!to || !mailEnabled() || to.toLowerCase().endsWith("@no-login.invalid")) return;
   try {
     const transport = nodemailer.createTransport({
       host: process.env.SMTP_HOST ?? "smtp.gmail.com",

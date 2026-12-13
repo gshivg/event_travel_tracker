@@ -5,7 +5,8 @@ import { ActionForm, ConfirmButton, QuickSelect } from "@/components/forms";
 import { Contact } from "@/components/contact";
 import { opts } from "@/components/status";
 import { LABELS, type AllowedEmail } from "@/lib/types";
-import { inviteMember, removeMember, setRole } from "./actions";
+import { addMember, inviteMember, removeMember, setRole } from "./actions";
+import { noLogin } from "@/lib/people";
 import Link from "next/link";
 
 export default async function TeamPage() {
@@ -26,7 +27,7 @@ export default async function TeamPage() {
       <PageHeader title="Team" pdf="team" sub="Admins manage the invite list. Coordinators edit data. Volunteers view and update their own tasks and trips." />
 
       <Card>
-        <CardHeader title="People" sub={`${people.length} signed in at least once`} />
+        <CardHeader title="People" sub={`${people.length} on the team`} />
         <Table>
           <thead>
             <tr>
@@ -42,7 +43,11 @@ export default async function TeamPage() {
               <tr key={p.id}>
                 <td>
                   <div className="font-medium">{personName(p)}</div>
-                  <div className="text-xs text-muted">{p.email}</div>
+                  {noLogin(p.email) ? (
+                    <Badge className="mt-0.5">added by admin · no login</Badge>
+                  ) : (
+                    <div className="text-xs text-muted">{p.email}</div>
+                  )}
                 </td>
                 <td>
                   <Badge tone={p.role === "admin" ? "violet" : p.role === "coordinator" ? "blue" : "neutral"}>{LABELS.role[p.role]}</Badge>
@@ -51,16 +56,54 @@ export default async function TeamPage() {
                   <Contact phone={p.phone} compact />
                 </td>
                 <td className="hidden tabular-nums md:table-cell">{world.tasks.filter((t) => t.assignee_id === p.id && t.status !== "done").length}</td>
-                <td className="hidden md:table-cell">
+                <td className="hidden whitespace-nowrap md:table-cell">
                   <Link href={`/duty/volunteer/${p.id}`} className="text-sm underline">
                     duty sheet
                   </Link>
+                  {admin && (
+                    <Link href={`/team/${p.id}`} className="ml-3 text-sm underline">
+                      edit
+                    </Link>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </Table>
       </Card>
+
+      {admin && (
+        <Card>
+          <CardHeader
+            title="Add a team member (no sign-up)"
+            sub="For volunteers who won't use the site. They get a duty sheet and can be picked as escort, assignee or in-charge. Add an email only if they may sign in later."
+          />
+          <div className="p-4">
+            <ActionForm action={addMember} submitLabel="Add member" resetOnOk>
+              <FormGrid>
+                <Field label="Name">
+                  <Input name="full_name" required />
+                </Field>
+                <Field label="Phone (WhatsApp)">
+                  <Input name="phone" type="tel" placeholder="+91 98xxxxxxxx" />
+                </Field>
+                <Field label="Email (optional)">
+                  <Input name="email" type="email" />
+                </Field>
+                <Field label="Role">
+                  <Select name="role" defaultValue="volunteer">
+                    {opts(LABELS.role).map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </FormGrid>
+            </ActionForm>
+          </div>
+        </Card>
+      )}
 
       {admin && (
         <Card>
@@ -105,7 +148,7 @@ export default async function TeamPage() {
               {invites.map((i) => (
                 <tr key={i.email}>
                   <td>
-                    {i.email}
+                    {noLogin(i.email) ? <span className="text-muted">no email (added by admin)</span> : i.email}
                     {i.full_name && <div className="text-xs text-muted">{i.full_name}</div>}
                   </td>
                   <td>
@@ -115,11 +158,11 @@ export default async function TeamPage() {
                       LABELS.role[i.role]
                     )}
                   </td>
-                  <td>{joined.get(i.email) ? <Badge tone="green">yes</Badge> : <Badge>not yet</Badge>}</td>
+                  <td>{noLogin(i.email) ? <Badge>no login</Badge> : joined.get(i.email) ? <Badge tone="green">yes</Badge> : <Badge>not yet</Badge>}</td>
                   {admin && (
                     <td className="text-right">
                       {i.email !== me.email && (
-                        <ConfirmButton action={removeMember.bind(null, i.email)} message={`Remove ${i.email}? They lose access immediately.`} size="sm" variant="ghost">
+                        <ConfirmButton action={removeMember.bind(null, i.email)} message={`Remove ${noLogin(i.email) ? i.full_name ?? "this person" : i.email}? They lose access immediately.`} size="sm" variant="ghost">
                           Remove
                         </ConfirmButton>
                       )}
