@@ -26,7 +26,7 @@ export function pdfText(v: Cell): string {
 
 const MARGIN = 32;
 /** Cells that flag a gap are printed in red. */
-const GAP = /^(NOT ASSIGNED|NO CAR ASSIGNED|NO CAR ARRANGED|no room yet|not entered|missing|no vehicle yet)$|no vehicle yet$|^CAR AWAITED/;
+const GAP = /^(NOT ASSIGNED|NO CAR ASSIGNED|NO CAR ARRANGED|no room yet|not entered|missing|no vehicle yet)$|no vehicle yet$|^CAR AWAITED|^NO BUS ASSIGNED$/;
 const INK: [number, number, number] = [24, 24, 27];
 const MUTED: [number, number, number] = [113, 113, 122];
 

@@ -3,7 +3,7 @@ import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { Card, CardHeader, Empty, LinkButton, PageHeader } from "@/components/ui";
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
-import { carLabel, vendorTrips } from "@/lib/vendors";
+import { busesMissing, carLabel, vendorBusTrips, vendorTrips } from "@/lib/vendors";
 
 export default async function DutyIndex() {
   const me = await requireMember();
@@ -37,18 +37,22 @@ export default async function DutyIndex() {
           </ul>
         </Card>
         <Card>
-          <CardHeader title="Cab vendors" />
+          <CardHeader title="Vendors (cars and buses)" />
           <ul className="divide-y divide-border">
             {world.vendors.length === 0 && <Empty>No cab vendors.</Empty>}
             {world.vendors.map((c) => {
               const trips = vendorTrips(c, world);
               const awaited = trips.filter((t) => !t.vehicle_id).length;
+              const buses = vendorBusTrips(c, world);
+              const busGap = buses.filter((g) => g.vendor_id === c.id && busesMissing(g, world) > 0).length;
               return (
                 <li key={c.id}>
                   <Link href={`/duty/vendor/${c.id}`} className="flex justify-between px-4 py-2.5 text-sm hover:bg-subtle/60">
                     <span className="font-medium">{c.name}</span>
                     <span className="text-muted">
-                      {trips.length} trips{awaited ? ` · ${awaited} need a car` : ""}
+                      {trips.length} trips{buses.length ? ` · ${buses.length} bus` : ""}
+                      {awaited ? ` · ${awaited} need a car` : ""}
+                      {busGap ? ` · ${busGap} need buses` : ""}
                     </span>
                   </Link>
                 </li>

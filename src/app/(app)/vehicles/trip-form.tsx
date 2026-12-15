@@ -61,6 +61,18 @@ export function GroupTripForm({ action, g, world }: { action: (s: FormState, fd:
         <Field label="Seats per bus">
           <Input name="seats_each" type="number" min={1} defaultValue={g?.seats_each ?? ""} placeholder="52" />
         </Field>
+        {world.busVendorReady && world.vendors.length > 0 && (
+          <Field label="Bus vendor" hint="The trip goes on this vendor's duty sheet, flagged until the buses are added">
+            <Select name="vendor_id" defaultValue={g?.vendor_id ?? ""}>
+              <option value="">None / not booked yet</option>
+              {world.vendors.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </FormGrid>
       <Field label="Who travels">
         <Input name="passengers" defaultValue={g?.passengers ?? ""} placeholder="Students attending the banquet" />
@@ -85,7 +97,7 @@ export function GroupTripForm({ action, g, world }: { action: (s: FormState, fd:
       </Field>
 
       <fieldset className="space-y-2">
-        <legend className="text-xs font-medium text-muted">Buses (add them on the Vehicles page first, once the details are shared)</legend>
+        <legend className="text-xs font-medium text-muted">Buses (add them on the Vehicles page first, with their vendor, once the details are shared)</legend>
         {vehicles.length === 0 ? (
           <p className="text-sm text-muted">No vehicles yet.</p>
         ) : (
@@ -95,7 +107,7 @@ export function GroupTripForm({ action, g, world }: { action: (s: FormState, fd:
                 <input type="checkbox" name="vehicle_ids" value={v.id} defaultChecked={g?.vehicle_ids.includes(v.id)} />
                 <span>
                   <span className="tabular-nums">{carLabel(v)}</span>
-                  <span className="ml-1 text-xs text-muted">{[v.vehicle_type, v.capacity ? `${v.capacity} seats` : null, v.driver_name].filter(Boolean).join(" · ")}</span>
+                  <span className="ml-1 text-xs text-muted">{[v.vehicle_type, v.capacity ? `${v.capacity} seats` : null, v.driver_name, v.vendor_id && world.byId.vendor.get(v.vendor_id)?.name].filter(Boolean).join(" · ")}</span>
                 </span>
               </label>
             ))}

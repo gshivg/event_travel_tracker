@@ -5,8 +5,8 @@ import { PdfReport } from "./pdf";
 import { tripTimes } from "./schedule";
 import { timelineItems } from "./timeline";
 import { fmtDate, fmtDateTime, fmtLongDate, fmtTime, istDayKey } from "./time";
-import { carLabel, tripVendor, vendorLine, vendorTrips } from "./vendors";
-import { LABELS, type DignitaryContact, type GroupTrip, type Profile, type Transfer } from "./types";
+import { busesMissing, carLabel, tripVendor, vendorBuses, vendorBusTrips, vendorLine, vendorTrips } from "./vendors";
+import { LABELS, type CabVendor, type DignitaryContact, type GroupTrip, type Profile, type Transfer } from "./types";
 
 // Landscape A4 PDFs for duty sheets (driver, volunteer, cab vendor), the day timeline and the master sheet.
 // Downloaded directly by /api/duty/[kind]/[id], no print dialog.
@@ -94,6 +94,34 @@ function groupTable(pdf: PdfReport, w: World, trips: GroupTrip[]) {
 
 const live = (g: GroupTrip) => g.status !== "cancelled";
 
+/** Bus trips on a vendor's sheet: their buses on each trip, or NO BUS ASSIGNED (red) when they still owe buses. */
+function busTable(pdf: PdfReport, w: World, trips: GroupTrip[], c: CabVendor) {
+  const place = (id: string | null) => (id ? w.byId.place.get(id)?.name ?? "" : "");
+  pdf.table(
+    ["What", "Leaves", "Return", "From -> To", "Buses needed", "Assigned buses and drivers", "In-charge"],
+    trips.map((g) => {
+      const mine = vendorBuses(g, c, w);
+      const missing = g.vendor_id === c.id ? busesMissing(g, w) : 0;
+      const assigned = mine.length
+        ? lines(
+            ...mine.map((v) => join(join(carLabel(v), v.reg_number && v.vehicle_type, !!v.capacity && `${v.capacity} seats`), join(v.driver_name && `Driver: ${v.driver_name}`, v.driver_phone))),
+            missing > 0 && `${missing} MORE NEEDED`,
+          )
+        : "NO BUS ASSIGNED";
+      return [
+        lines(g.title, LABELS.groupTripStatus[g.status], g.passengers),
+        g.starts_at ? fmtDateTime(g.starts_at) : "",
+        g.return_at ? fmtDateTime(g.return_at) : "",
+        `${place(g.from_place_id)} -> ${place(g.to_place_id)}`,
+        join(g.buses_needed ? `${g.buses_needed}` : "", !!g.seats_each && `${g.seats_each} seats each`),
+        assigned,
+        [...g.incharge_ids.map((id) => withPhone(w.byId.profile.get(id))), ...g.other_incharges.map((p) => join(p.name, p.phone))].filter(Boolean).join("\n"),
+      ];
+    }),
+    { 1: 78, 2: 78, 4: 70 },
+  );
+}
+
 export function driverDutyPdf(w: World, vehicleId: string): PdfReport | null {
   const v = w.byId.vehicle.get(vehicleId);
   if (!v) return null;
@@ -121,28 +149,45 @@ export function vendorDutyPdf(w: World, vendorId: string): PdfReport | null {
   if (!c) return null;
   const trips = vendorTrips(c, w);
   const cars = w.vehicles.filter((v) => v.vendor_id === c.id && v.active);
-  const groups = w.groupTrips.filter((g) => live(g) && g.vehicle_ids.some((id) => cars.some((v) => v.id === id)));
+  const buses = vendorBusTrips(c, w);
   const awaited = trips.filter((t) => !t.vehicle_id).length;
+  const busGap = buses.filter((g) => g.vendor_id === c.id && busesMissing(g, w) > 0).length;
   const pdf = new PdfReport(
     w.settings.event_name,
-    `Cab vendor duty sheet: ${c.name}`,
-    join(c.contact_name, [c.phone, c.alt_phone].filter(Boolean).join(" / "), `${trips.length} trips`, awaited > 0 && `${awaited} need a car`),
+    `Vendor duty sheet: ${c.name}`,
+    join(
+      c.contact_name,
+      [c.phone, c.alt_phone].filter(Boolean).join(" / "),
+      `${trips.length} car trip${trips.length === 1 ? "" : "s"}`,
+      buses.length > 0 && `${buses.length} bus trip${buses.length === 1 ? "" : "s"}`,
+      awaited > 0 && `${awaited} need a car`,
+      busGap > 0 && `${busGap} need buses`,
+    ),
     OUTSIDE,
   );
-  pdf.heading(`Trips (${trips.length})`);
-  tripTable(pdf, w, trips, "vendor");
+  if (trips.length || !buses.length) {
+    pdf.heading(`Car trips (${trips.length})`);
+    tripTable(pdf, w, trips, "vendor");
+  }
+  if (buses.length) {
+    pdf.heading(`Bus trips (${buses.length})`);
+    busTable(pdf, w, buses, c);
+  }
   if (cars.length) {
-    pdf.heading("Cars and drivers");
+    pdf.heading("Vehicles and drivers");
     pdf.table(
-      ["Car", "Type", "Driver", "Driver phone", "Trips"],
-      cars.map((v) => [carLabel(v), v.vehicle_type, v.driver_name, v.driver_phone, trips.filter((t) => t.vehicle_id === v.id).length || ""]),
+      ["Vehicle", "Type", "Seats", "Driver", "Driver phone", "Trips"],
+      cars.map((v) => [
+        carLabel(v),
+        v.vehicle_type,
+        v.capacity,
+        v.driver_name,
+        v.driver_phone,
+        trips.filter((t) => t.vehicle_id === v.id).length + buses.filter((g) => g.vehicle_ids.includes(v.id)).length || "",
+      ]),
     );
   }
-  if (groups.length) {
-    pdf.heading("Group trips (bus)");
-    groupTable(pdf, w, groups);
-  }
-  pdf.note(`${ALL_IST} Where it says NO CAR ASSIGNED, please send the car number, driver name and phone.`);
+  pdf.note(`${ALL_IST} Where it says NO CAR ASSIGNED or NO BUS ASSIGNED, please send the vehicle number, driver name and phone.`);
   return pdf;
 }
 

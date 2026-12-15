@@ -61,6 +61,7 @@ export async function saveGroupTrip(id: string | null, _: FormState, fd: FormDat
     incharge_ids: ids("incharge_ids"),
     other_incharges: parseNamePhoneLines(String(fd.get("other_incharges") ?? "")),
     notes: str(fd, "notes"),
+    ...(fd.has("vendor_id") ? { vendor_id: str(fd, "vendor_id") } : {}),
   };
   if (!row.title) return { error: "Give it a name, e.g. Banquet buses." };
   if (row.starts_at && row.return_at && row.return_at < row.starts_at) return { error: "The return time is before the departure time." };

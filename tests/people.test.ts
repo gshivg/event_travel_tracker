@@ -61,3 +61,39 @@ describe("vendor duty sheet", () => {
     expect(raw).toContain("9000000050");
   });
 });
+
+import { vendorBusTrips, vendorMessage } from "../src/lib/vendors";
+
+describe("buses from a vendor", () => {
+  const c = { id: "c1", name: "Test Travels", contact_name: null, phone: "9000000041", alt_phone: null, email: null, notes: null };
+  const bus = { id: "b1", reg_number: "UK07 BUS1", vehicle_type: "Bus", capacity: 50, driver_name: "Bus Driver", driver_phone: "9000000051", vendor: null, vendor_id: "c1", notes: null, active: true };
+  const g = (p: object) => ({ id: "g", title: "Banquet buses", status: "planned", starts_at: "2026-12-19T12:30:00Z", return_at: null, from_place_id: null, to_place_id: null, buses_needed: 2, seats_each: 50, passengers: null, vehicle_ids: [], incharge_ids: [], other_incharges: [], notes: null, vendor_id: null, ...p });
+  const world = (groupTrips: object[]) =>
+    ({
+      transfers: [], vehicles: [bus], vendors: [c], groupTrips, guestPhone: new Map(),
+      settings: { event_name: "Test Event", traffic_buffer_pct: 0, fixed_buffer_min: 0, airport_reporting_min: 0, arrival_exit_min: 0, driver_lead_min: 0 },
+      byId: { dignitary: new Map(), place: new Map(), flight: new Map(), profile: new Map(), vehicle: new Map([["b1", bus]]), vendor: new Map([["c1", c]]) },
+    }) as unknown as World;
+
+  test("trips booked with the vendor, or using their bus, are theirs", () => {
+    const w = world([g({ id: "a", vendor_id: "c1" }), g({ id: "b", vehicle_ids: ["b1"] }), g({ id: "x" }), g({ id: "y", vendor_id: "c1", status: "cancelled" })]);
+    expect(vendorBusTrips(c, w).map((x) => x.id)).toEqual(["a", "b"]);
+  });
+
+  test("duty sheet: NO BUS ASSIGNED, then the bus with its driver and how many more", () => {
+    const none = new TextDecoder("latin1").decode(vendorDutyPdf(world([g({ vendor_id: "c1" })]), "c1")!.finish());
+    expect(none).toContain("NO BUS ASSIGNED");
+    const one = new TextDecoder("latin1").decode(vendorDutyPdf(world([g({ vendor_id: "c1", vehicle_ids: ["b1"] })]), "c1")!.finish());
+    expect(one).toContain("UK07 BUS1");
+    expect(one).toContain("9000000051");
+    expect(one).toContain("1 MORE NEEDED");
+  });
+
+  test("WhatsApp message lists the bus trips", () => {
+    const msg = vendorMessage(c, world([g({ vendor_id: "c1" })]), Date.parse("2026-12-15T00:00:00Z"));
+    expect(msg).toContain("*Buses*");
+    expect(msg).toContain("Banquet buses");
+    expect(msg).toContain("2 buses: please confirm");
+    expect(msg).not.toContain("No upcoming trips");
+  });
+});

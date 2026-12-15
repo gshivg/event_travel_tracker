@@ -44,6 +44,7 @@ export function GroupTrips({ world, manager }: { world: World; manager: boolean 
           {trips.map((g) => {
             const from = place(g.from_place_id), to = place(g.to_place_id);
             const buses = g.vehicle_ids.map((id) => world.byId.vehicle.get(id)).filter((v) => !!v);
+            const busVendor = g.vendor_id ? world.byId.vendor.get(g.vendor_id) : null;
             const team = g.incharge_ids.map((id) => world.byId.profile.get(id)).filter((p) => !!p);
             const noInCharge = team.length === 0 && g.other_incharges.length === 0;
             return (
@@ -106,6 +107,14 @@ export function GroupTrips({ world, manager }: { world: World; manager: boolean 
                       {buses.length} of {g.buses_needed} added
                     </Badge>
                   ) : null}
+                  {busVendor && (
+                    <span className="ml-2">
+                      <span className="text-muted">from </span>
+                      <Link href={`/duty/vendor/${busVendor.id}`} className="underline">
+                        {busVendor.name}
+                      </Link>
+                    </span>
+                  )}
                   {buses.length > 0 && (
                     <ul className="mt-1.5 space-y-1">
                       {buses.map((v) => (

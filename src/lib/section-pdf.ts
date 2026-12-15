@@ -106,8 +106,11 @@ function groupTripTable(pdf: PdfReport, w: World, h: ReturnType<typeof helpers>)
       `${h.place(g.from_place_id)} -> ${h.place(g.to_place_id)}`,
       [
         `${g.vehicle_ids.length} of ${g.buses_needed ?? g.vehicle_ids.length} added${g.seats_each ? `, ${g.seats_each} seats each` : ""}`,
+        g.vendor_id && `Vendor: ${vendorLine(w.byId.vendor.get(g.vendor_id))}`,
         ...g.vehicle_ids.map((id) => w.byId.vehicle.get(id)).filter(Boolean).map((v) => join(carLabel(v!), v!.driver_name, v!.driver_phone)),
-      ].join("\n"),
+      ]
+        .filter(Boolean)
+        .join("\n"),
       [...g.incharge_ids.map((id) => h.personWithPhone(w.byId.profile.get(id))), ...g.other_incharges.map((p) => contactOf(p.name, p.phone))].filter(Boolean).join("\n"),
       [g.passengers, g.notes].filter(Boolean).join("\n"),
     ]),

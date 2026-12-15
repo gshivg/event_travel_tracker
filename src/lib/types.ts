@@ -240,6 +240,8 @@ export interface GroupTrip {
   incharge_ids: string[];
   other_incharges: NamePhone[];
   notes: string | null;
+  /** Vendor supplying the buses (migration 013). */
+  vendor_id?: string | null;
 }
 
 /** An outing or function for guests (Ganga Aarti visit, banquet), which can go on their itinerary. */

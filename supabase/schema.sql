@@ -1074,6 +1074,10 @@ alter table public.app_settings
 alter table public.dignitaries add column if not exists faculty_name  text;
 alter table public.dignitaries add column if not exists faculty_phone text;
 
+-- ---------- Bus vendor on group trips (migration 013) ---------------
+alter table public.group_trips
+  add column if not exists vendor_id uuid references public.cab_vendors (id) on delete set null;
+
 -- ---------- Team members without sign-up (migration 012) ----------
 create or replace function public.add_team_member(
   p_name  text,
