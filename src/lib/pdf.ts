@@ -26,7 +26,7 @@ export function pdfText(v: Cell): string {
 
 const MARGIN = 32;
 /** Cells that flag a gap are printed in red. */
-const GAP = /^(NOT ASSIGNED|NO CAR ARRANGED|no room yet|not entered|missing|no vehicle yet)$|no vehicle yet$/;
+const GAP = /^(NOT ASSIGNED|NO CAR ASSIGNED|NO CAR ARRANGED|no room yet|not entered|missing|no vehicle yet)$|no vehicle yet$|^CAR AWAITED/;
 const INK: [number, number, number] = [24, 24, 27];
 const MUTED: [number, number, number] = [113, 113, 122];
 
@@ -41,6 +41,8 @@ export class PdfReport {
     private readonly event: string,
     private readonly title: string,
     sub?: string,
+    /** Bottom-left line on every page. */
+    private readonly footer = "Private: contains phone numbers. Do not forward outside the team.",
   ) {
     this.doc.setProperties({ title: `${event} - ${title}`, creator: "Travel Desk" });
     this.doc.setTextColor(...INK);
@@ -111,7 +113,7 @@ export class PdfReport {
       this.doc.setPage(i);
       this.doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(...MUTED);
       if (i > 1) this.doc.text(pdfText(`${this.event} · ${this.title}`), MARGIN, MARGIN);
-      this.doc.text("Private: contains phone numbers. Do not forward outside the team.", MARGIN, this.height - MARGIN + 8);
+      this.doc.text(pdfText(this.footer), MARGIN, this.height - MARGIN + 8);
       this.doc.text(`Page ${i} of ${pages}`, this.width - MARGIN, this.height - MARGIN + 8, { align: "right" });
     }
     return this.doc.output("arraybuffer");

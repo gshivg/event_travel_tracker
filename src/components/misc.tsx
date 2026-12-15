@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { Moon, Printer, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { Button } from "./ui";
 
 export function ThemeToggle() {
@@ -15,14 +15,6 @@ export function ThemeToggle() {
   return (
     <Button variant="ghost" size="icon" aria-label="Toggle dark mode" onClick={() => setTheme(dark ? "light" : "dark")}>
       {dark ? <Sun size={16} /> : <Moon size={16} />}
-    </Button>
-  );
-}
-
-export function PrintButton({ label = "Print / Save PDF" }: { label?: string }) {
-  return (
-    <Button variant="secondary" onClick={() => window.print()}>
-      <Printer size={15} /> {label}
     </Button>
   );
 }

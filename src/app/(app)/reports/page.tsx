@@ -1,6 +1,6 @@
-import { Download, FileText, Printer } from "lucide-react";
+import { Download, FileText, Table2 } from "lucide-react";
 import { isManager, requireMember } from "@/lib/auth";
-import { Card, CardHeader, Field, Input, LinkButton, PageHeader } from "@/components/ui";
+import { Card, CardHeader, Field, Input, LinkButton, PageHeader, PdfButton } from "@/components/ui";
 import { ActionForm } from "@/components/forms";
 import { importWorkbook } from "./actions";
 
@@ -15,11 +15,12 @@ export default async function ReportsPage() {
           <a href="/api/export" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-fg px-3.5 text-sm font-medium text-bg hover:opacity-90">
             <Download size={15} /> Download Excel
           </a>
+          <PdfButton href="/api/duty/master/all" label="Master sheet (PDF)" />
           <LinkButton href="/reports/print">
-            <Printer size={15} /> Printable master sheet (PDF)
+            <Table2 size={15} /> View master sheet
           </LinkButton>
           <LinkButton href="/timeline">
-            <FileText size={15} /> Day timeline (PDF)
+            <FileText size={15} /> Day timeline
           </LinkButton>
         </div>
         <p className="px-4 pb-4 text-xs text-muted">

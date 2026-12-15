@@ -3,7 +3,7 @@ import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { Card, CardHeader, Empty, LinkButton, PageHeader } from "@/components/ui";
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
-import { carLabel } from "@/lib/vendors";
+import { carLabel, vendorTrips } from "@/lib/vendors";
 
 export default async function DutyIndex() {
   const me = await requireMember();
@@ -13,13 +13,13 @@ export default async function DutyIndex() {
     <>
       <PageHeader
         title="Duty sheets"
-        sub="Printable schedules for each driver and volunteer. Print, or share as PDF on WhatsApp."
+        sub="Schedules for each driver, cab vendor and volunteer. Download the PDF and share it on WhatsApp."
         actions={<LinkButton href={`/duty/volunteer/${me.id}`} variant="primary">My duty sheet</LinkButton>}
       />
       <div className="mb-6">
         <CalendarSubscribe userId={me.id} />
       </div>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardHeader title="Drivers" />
           <ul className="divide-y divide-border">
@@ -34,6 +34,26 @@ export default async function DutyIndex() {
                 </Link>
               </li>
             ))}
+          </ul>
+        </Card>
+        <Card>
+          <CardHeader title="Cab vendors" />
+          <ul className="divide-y divide-border">
+            {world.vendors.length === 0 && <Empty>No cab vendors.</Empty>}
+            {world.vendors.map((c) => {
+              const trips = vendorTrips(c, world);
+              const awaited = trips.filter((t) => !t.vehicle_id).length;
+              return (
+                <li key={c.id}>
+                  <Link href={`/duty/vendor/${c.id}`} className="flex justify-between px-4 py-2.5 text-sm hover:bg-subtle/60">
+                    <span className="font-medium">{c.name}</span>
+                    <span className="text-muted">
+                      {trips.length} trips{awaited ? ` · ${awaited} need a car` : ""}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </Card>
         <Card>

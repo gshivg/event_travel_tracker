@@ -2,8 +2,7 @@ import { requireMember } from "@/lib/auth";
 import { loadWorld, personName } from "@/lib/data";
 import { fmtDateTime } from "@/lib/time";
 import { tripTimes } from "@/lib/schedule";
-import { PageHeader } from "@/components/ui";
-import { PrintButton } from "@/components/misc";
+import { PageHeader, PdfButton } from "@/components/ui";
 import { carLabel } from "@/lib/vendors";
 
 export default async function MasterSheet() {
@@ -12,7 +11,7 @@ export default async function MasterSheet() {
   const pl = (id: string | null) => (id ? world.byId.place.get(id)?.name ?? "" : "");
   return (
     <>
-      <PageHeader title={`${world.settings.event_name}: attendee master sheet`} sub={`Generated ${fmtDateTime(new Date().toISOString())} IST`} actions={<PrintButton />} />
+      <PageHeader title={`${world.settings.event_name}: attendee master sheet`} sub={`Generated ${fmtDateTime(new Date().toISOString())} IST`} actions={<PdfButton href="/api/duty/master/all" label="Download PDF" />} />
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-xs [&_td]:border [&_td]:border-border [&_td]:p-1.5 [&_td]:align-top [&_th]:border [&_th]:border-border [&_th]:bg-subtle [&_th]:p-1.5 [&_th]:text-left">
           <thead>

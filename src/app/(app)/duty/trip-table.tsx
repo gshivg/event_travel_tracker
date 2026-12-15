@@ -6,7 +6,7 @@ import { tripTimes } from "@/lib/schedule";
 import { carLabel, tripVendor, vendorLine } from "@/lib/vendors";
 
 /** Plain, print-friendly list of trips. */
-export function TripTable({ trips, world, show }: { trips: Transfer[]; world: World; show: "driver" | "escort" }) {
+export function TripTable({ trips, world, show }: { trips: Transfer[]; world: World; show: "driver" | "escort" | "vendor" }) {
   if (!trips.length) return <p className="text-sm text-muted">No trips.</p>;
   const leaveCol = trips.some((t) => t.show_dispatch);
   return (
@@ -19,7 +19,8 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
           {leaveCol && <th>Leave by</th>}
           <th>Guest</th>
           <th>Route</th>
-          <th>{show === "driver" ? "Escort" : "Car / driver"}</th>
+          {show !== "driver" && <th>{show === "vendor" ? "Assigned car / driver" : "Car / driver"}</th>}
+          {show !== "escort" && <th>Escort</th>}
           <th className="print:hidden">Status</th>
         </tr>
       </thead>
@@ -54,33 +55,41 @@ export function TripTable({ trips, world, show }: { trips: Transfer[]; world: Wo
                 {from?.name} → {to?.name}
                 <div className="text-xs text-muted">{LABELS.transferKind[t.kind]}</div>
               </td>
-              <td>
-                {show === "driver" ? (
-                  e ? (
+              {show !== "driver" && (
+                <td>
+                  {v ? (
+                    <>
+                      {carLabel(v)}
+                      {v.reg_number && v.vehicle_type && <span className="text-muted"> · {v.vehicle_type}</span>}
+                      <div className="text-xs">
+                        {v.driver_name} <span className="tabular-nums">{v.driver_phone}</span>
+                      </div>
+                      {vendor && show === "escort" && <div className="text-xs text-muted">{vendorLine(vendor)}</div>}
+                    </>
+                  ) : show === "vendor" ? (
+                    <span className="font-bold text-danger">NO CAR ASSIGNED</span>
+                  ) : vendor ? (
+                    <>
+                      <span className="font-medium text-warn">car awaited</span>
+                      {show === "escort" && <div className="text-xs text-muted">{vendorLine(vendor)}</div>}
+                    </>
+                  ) : (
+                    "not assigned"
+                  )}
+                </td>
+              )}
+              {show !== "escort" && (
+                <td>
+                  {e ? (
                     <>
                       {personName(e)}
                       <div className="text-xs tabular-nums">{e.phone}</div>
                     </>
                   ) : (
                     "—"
-                  )
-                ) : v ? (
-                  <>
-                    {carLabel(v)}
-                    <div className="text-xs">
-                      {v.driver_name} <span className="tabular-nums">{v.driver_phone}</span>
-                    </div>
-                    {vendor && <div className="text-xs text-muted">{vendorLine(vendor)}</div>}
-                  </>
-                ) : vendor ? (
-                  <>
-                    car awaited
-                    <div className="text-xs text-muted">{vendorLine(vendor)}</div>
-                  </>
-                ) : (
-                  "not assigned"
-                )}
-              </td>
+                  )}
+                </td>
+              )}
               <td className="print:hidden">{LABELS.transferStatus[t.status]}</td>
             </tr>
           );

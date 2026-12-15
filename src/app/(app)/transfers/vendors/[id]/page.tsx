@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { isManager, requireMember } from "@/lib/auth";
 import { loadWorld } from "@/lib/data";
-import { Card, CardHeader, Empty, PageHeader } from "@/components/ui";
+import { Card, CardHeader, Empty, LinkButton, PageHeader, PdfButton } from "@/components/ui";
 import { ConfirmButton } from "@/components/forms";
 import { TransferCard } from "@/components/transfer-card";
 import { VendorCard } from "@/components/vendor-card";
@@ -23,11 +23,15 @@ export default async function VendorPage({ params }: PageProps<"/transfers/vendo
         title={c.name}
         sub="Cab vendor"
         actions={
-          manager && (
-            <ConfirmButton action={deleteVendor.bind(null, c.id)} message={`Delete ${c.name}? Its trips and cars stay, without a vendor.`} size="sm">
-              Delete
-            </ConfirmButton>
-          )
+          <>
+            <LinkButton href={`/duty/vendor/${c.id}`}>Duty sheet</LinkButton>
+            <PdfButton href={`/api/duty/vendor/${c.id}`} label="Download PDF" />
+            {manager && (
+              <ConfirmButton action={deleteVendor.bind(null, c.id)} message={`Delete ${c.name}? Its trips and cars stay, without a vendor.`} size="sm">
+                Delete
+              </ConfirmButton>
+            )}
+          </>
         }
       />
       <Card>

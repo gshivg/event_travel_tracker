@@ -38,3 +38,26 @@ describe("itinerary with little entered", () => {
     }
   });
 });
+
+import { vendorDutyPdf } from "../src/lib/duty-pdf";
+
+describe("vendor duty sheet", () => {
+  test("a trip without a car says NO CAR ASSIGNED; a car's number and driver are listed", () => {
+    const c = { id: "c1", name: "Test Cabs", contact_name: null, phone: "9000000040", alt_phone: null, email: null, notes: null };
+    const v = { id: "v1", reg_number: "UK08 TEST", vehicle_type: "Innova", capacity: null, driver_name: "Test Driver", driver_phone: "9000000050", vendor: null, vendor_id: "c1", notes: null, active: true };
+    const base = { dignitary_id: "d1", flight_id: null, kind: "drop", from_place_id: null, to_place_id: null, dispatch_at: null, reach_by: null, travel_min: null, escort_id: null, status: "planned", notes: null, show_pickup: true, show_drop: true, show_dispatch: false };
+    const w = {
+      transfers: [
+        { ...base, id: "a", pickup_at: "2026-12-18T05:00:00Z", vehicle_id: null, vendor_id: "c1" },
+        { ...base, id: "b", pickup_at: "2026-12-18T07:00:00Z", vehicle_id: "v1", vendor_id: null },
+      ],
+      vehicles: [v], vendors: [c], groupTrips: [], guestPhone: new Map(),
+      settings: { event_name: "Test Event", traffic_buffer_pct: 0, fixed_buffer_min: 0, airport_reporting_min: 0, arrival_exit_min: 0, driver_lead_min: 0 },
+      byId: { dignitary: new Map([["d1", { id: "d1", full_name: "Guest One" }]]), place: new Map(), flight: new Map(), profile: new Map(), vehicle: new Map([["v1", v]]), vendor: new Map([["c1", c]]) },
+    } as unknown as World;
+    const raw = new TextDecoder("latin1").decode(vendorDutyPdf(w, "c1")!.finish());
+    expect(raw).toContain("NO CAR ASSIGNED");
+    expect(raw).toContain("UK08 TEST");
+    expect(raw).toContain("9000000050");
+  });
+});

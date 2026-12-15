@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { loadWorld } from "@/lib/data";
-import { Card, PageHeader } from "@/components/ui";
-import { PrintButton } from "@/components/misc";
+import { Card, PageHeader, PdfButton } from "@/components/ui";
 import { byTime, TripTable } from "../../trip-table";
 import { GroupTripList } from "../../group-trip-list";
 import { carLabel } from "@/lib/vendors";
@@ -17,9 +16,9 @@ export default async function VehicleDuty({ params }: PageProps<"/duty/vehicle/[
   return (
     <>
       <PageHeader
-        title={`Duty sheet · ${carLabel(v)}`}
+        title={`Driver duty sheet · ${[v.driver_name, carLabel(v)].filter(Boolean).join(" · ")}`}
         sub={[[v.driver_name ?? "Driver", v.driver_phone].filter(Boolean).join(" "), v.vehicle_type, world.settings.event_name].filter(Boolean).join(" · ")}
-        actions={<PrintButton />}
+        actions={<PdfButton href={`/api/duty/vehicle/${v.id}`} label="Download PDF" />}
       />
       <Card className="print-plain p-4">
         <TripTable trips={trips} world={world} show="driver" />
